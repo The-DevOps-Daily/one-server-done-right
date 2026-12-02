@@ -12,7 +12,7 @@ fw=$(doctl compute firewall list --format ID,Name --no-header | awk -v n="$FIREW
 [ -n "$fw" ] && doctl compute firewall delete -f "$fw" && log "deleted firewall $fw"
 if [ "${DELETE_BUCKET:-0}" = 1 ]; then
   : "${BUCKET:?set BUCKET}"
-  aws --endpoint-url "https://$REGION.digitaloceanspaces.com" --region us-east-1 s3 rb "s3://$BUCKET" --force --only-show-errors
+  aws --endpoint-url "https://$REGION.digitaloceanspaces.com" --region us-east-1 s3 rb "s3://$BUCKET" --force >/dev/null
   log "deleted bucket $BUCKET"
 fi
 log "left with tag $TAG: $(doctl compute droplet list --tag-name "$TAG" --format Name --no-header | wc -l) droplets"

@@ -1,0 +1,16 @@
+{
+  "code_rev": "82ba464",
+  "code_dirty": false,
+  "server_rev": "ff2f135",
+  "recorded_at": "2026-12-02T09:28:05Z",
+  "name": "onebox-restore",
+  "size": "s-1vcpu-1gb",
+  "s_new_server_ready": 351.472,
+  "s_restore_and_checks": 13.202,
+  "s_total_zero_to_restored": 366.979,
+  "restore_exit": 0,
+  "https_after_restore": "200",
+  "newest_note_id_via_api": "209022",
+  "restore_output": "1. restore snapshot latest of host onebox-1gb to /var/lib/onebox-restore\n   manifest: {\"notes\":209022,\"notes_md5\":\"fb529aa8b409bfa06f968b1eccdb4937\",\"files\":200,\"files_md5\":\"d209cb5b7f08415e1536630df97cacfc\",\"file_bytes\":102551555}\n   done at 2.4 s\n2. check uploaded files\n   200 files, 0 with a wrong checksum\n3. load the dump into app_restore and compare with the manifest\nNOTICE:  database \"app_restore\" does not exist, skipping\n   ok   notes=209022\n   ok   notes_md5=fb529aa8b409bfa06f968b1eccdb4937\n   ok   files=200\n   ok   files_md5=d209cb5b7f08415e1536630df97cacfc\n   ok   file_bytes=102551555\n   files referenced by the database but missing: 0\n   done at 9.5 s\n4. swap in the restored data (the old data is kept)\ncurl: (7) Failed to connect to 127.0.0.1 port 3000 after 0 ms: Could not connect to server\nrestore finished in 11.0 s\nold data kept as database app_before_restore_20261202092759 and /var/lib/app/uploads.before-restore-20261202092759 (delete them when you are happy)",
+  "passed": true
+}

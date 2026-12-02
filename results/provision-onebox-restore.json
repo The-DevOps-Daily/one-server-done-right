@@ -1,0 +1,16 @@
+{
+  "name": "onebox-restore",
+  "size": "s-1vcpu-1gb",
+  "image": "ubuntu-26-04-x64",
+  "region": "fra1",
+  "droplet_id": "625555759",
+  "host": "207-154-200-1.sslip.io",
+  "code_rev": "82ba464",
+  "code_dirty": false,
+  "server_rev": "ff2f135",
+  "started_at": "2026-12-02T09:21:55Z",
+  "s_to_active": 41.15,
+  "s_to_first_https": 317.176,
+  "s_to_ready": 348.897,
+  "boots": 2
+}

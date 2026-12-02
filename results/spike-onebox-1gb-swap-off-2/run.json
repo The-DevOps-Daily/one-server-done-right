@@ -1,0 +1,22 @@
+{
+  "code_rev": "82ba464",
+  "code_dirty": false,
+  "server_rev": "ff2f135",
+  "recorded_at": "2026-12-02T09:33:41Z",
+  "name": "onebox-1gb",
+  "label": "swap-off-2",
+  "size": "s-1vcpu-1gb",
+  "swap": "off",
+  "spike_mb": 768,
+  "rate": 50,
+  "start_ms": 1796203854942,
+  "spike_start_ms": 1796203886349,
+  "spike_end_ms": 1796203888912,
+  "end_ms": 1796204009573,
+  "spike_output": "exit=137\nbash: line 1: 13957 Killed                     python3 /tmp/spike.py 768",
+  "spike_exit": 137,
+  "counters_before": "1,0,0,0",
+  "counters_after": "2,0,0,0",
+  "counters": "oom_kill,app_restarts,caddy_restarts,postgres_restarts",
+  "oom_kills_whole_run": 1
+}

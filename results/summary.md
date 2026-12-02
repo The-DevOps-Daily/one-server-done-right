@@ -1,6 +1,6 @@
 # Results
 
-Server-side revision: ff2f135 (scripts: 71a56a0, 80ea4a5, ff2f135)
+Server-side revision: ff2f135 (scripts: 3d8b747, 71a56a0, 80ea4a5, 82ba464, ff2f135)
 
 ## Step load
 
@@ -16,11 +16,29 @@ Server-side revision: ff2f135 (scripts: 71a56a0, 80ea4a5, ff2f135)
 | s-1vcpu-1gb | on | 100 | 100.0 | 3.7 | 14.1 | 33.9 | 0 | 626 | 0 | 0 | 40 |
 | s-1vcpu-1gb | on | 200 | 200.0 | 4.4 | 49.3 | 228.2 | 0 | 589 | 0 | 0 | 68 |
 | s-1vcpu-1gb | on | 400 | 393.5 | 95.2 | 1171.1 | 1495.0 | 0 | 508 | 0 | 0 | 97 |
+| s-1vcpu-512mb-10gb | off | 25 | 25.0 | 4.4 | 14.6 | 41.7 | 0 | 175 | 0 | 0 | 16 |
+| s-1vcpu-512mb-10gb | off | 50 | 50.0 | 4.5 | 13.8 | 27.8 | 0 | 172 | 0 | 0 | 24 |
+| s-1vcpu-512mb-10gb | off | 100 | 100.0 | 4.2 | 16.9 | 52.3 | 0 | 151 | 0 | 0 | 41 |
+| s-1vcpu-512mb-10gb | off | 200 | 183.3 | 3.8 | 127.7 | 4298.8 | 0 | 99 | 0 | 0 | 67 |
+| s-1vcpu-512mb-10gb | off | 400 | 17.9 | 6708.9 | 59463.5 | 60000.9 | 99.57 | 73 | 0 | 0 | 97 |
 | s-1vcpu-512mb-10gb | on | 25 | 25.0 | 4.6 | 16.1 | 34.7 | 0 | 235 | 34 | 0 | 14 |
 | s-1vcpu-512mb-10gb | on | 50 | 50.0 | 4.2 | 12.6 | 27.8 | 0 | 220 | 34 | 0 | 21 |
 | s-1vcpu-512mb-10gb | on | 100 | 100.0 | 4.2 | 16.3 | 39.7 | 0 | 201 | 37 | 0 | 39 |
 | s-1vcpu-512mb-10gb | on | 200 | 200.0 | 4.6 | 52.5 | 200.9 | 0 | 170 | 52 | 0 | 61 |
 | s-1vcpu-512mb-10gb | on | 400 | 159.6 | 3029.1 | 9116.1 | 40551.1 | 7.72 | 101 | 386 | 0 | 71 |
+
+## Memory spike under steady load
+
+| size | swap | spike MB | spike job exit | OOM kills | p95 before ms | p95 during ms | errors during | min MemAvailable MB | max swap used MB |
+|---|---|---|---|---|---|---|---|---|---|
+| s-1vcpu-1gb | off | 768 | 137 | 1 | 27.4 | 1520.0 | 0/126 | 68 | 0 |
+| s-1vcpu-1gb | off | 768 | 137 | 1 | 17.9 | 1131.7 | 0/104 | 120 | 0 |
+| s-1vcpu-1gb | on | 768 | 0 | 0 | 20.0 | 63.0 | 0/4187 | 133 | 893 |
+| s-1vcpu-1gb | on | 768 | 0 | 0 | 18.7 | 74.4 | 0/4150 | 107 | 895 |
+| s-1vcpu-512mb-10gb | off | 384 | 137 | 1 | 16.3 | 577.9 | 0/46 | 134 | 0 |
+| s-1vcpu-512mb-10gb | off | 384 | 137 | 1 | 17.9 | 605.2 | 0/49 | 141 | 0 |
+| s-1vcpu-512mb-10gb | on | 384 | 0 | 0 | 15.1 | 1049.4 | 0/2631 | 71 | 468 |
+| s-1vcpu-512mb-10gb | on | 384 | 0 | 0 | 19.2 | 85.7 | 0/2400 | 63 | 467 |
 
 ## provision
 
@@ -57,6 +75,22 @@ Server-side revision: ff2f135 (scripts: 71a56a0, 80ea4a5, ff2f135)
     "s_to_first_https": 247.801,
     "s_to_ready": 281.601,
     "boots": 1
+  },
+  {
+    "name": "onebox-restore",
+    "size": "s-1vcpu-1gb",
+    "image": "ubuntu-26-04-x64",
+    "region": "fra1",
+    "droplet_id": "625555759",
+    "host": "207-154-200-1.sslip.io",
+    "code_rev": "82ba464",
+    "code_dirty": false,
+    "server_rev": "ff2f135",
+    "started_at": "2026-12-02T09:21:55Z",
+    "s_to_active": 41.15,
+    "s_to_first_https": 317.176,
+    "s_to_ready": 348.897,
+    "boots": 2
   }
 ]
 ```
@@ -272,6 +306,84 @@ Server-side revision: ff2f135 (scripts: 71a56a0, 80ea4a5, ff2f135)
         "app_healthz": "500"
       }
     }
+  }
+]
+```
+
+## backup
+
+```json
+[
+  {
+    "name": "onebox-1gb",
+    "code_rev": "71a56a0",
+    "code_dirty": true,
+    "server_rev": "ff2f135",
+    "recorded_at": "2026-12-02T09:14:09Z",
+    "s_backup": 13.143,
+    "unit_result": "success",
+    "db_bytes": 73143999,
+    "uploads_bytes": 102551555,
+    "repo_raw_bytes": 107368175,
+    "snapshots": 1,
+    "latest": {
+      "id": "c3d35e7c",
+      "tags": [
+        "onebox"
+      ],
+      "paths": [
+        "/etc/app/app.env",
+        "/etc/onebox-version",
+        "/var/lib/app/uploads",
+        "/var/lib/onebox-backup/app.dump",
+        "/var/lib/onebox-backup/manifest.json"
+      ],
+      "summary": {
+        "total_bytes_processed": 108695115,
+        "data_added": 108781446,
+        "total_files_processed": 204
+      }
+    }
+  }
+]
+```
+
+## restore
+
+```json
+[
+  {
+    "code_rev": "82ba464",
+    "code_dirty": false,
+    "server_rev": "ff2f135",
+    "recorded_at": "2026-12-02T09:28:05Z",
+    "name": "onebox-restore",
+    "size": "s-1vcpu-1gb",
+    "s_new_server_ready": 351.472,
+    "s_restore_and_checks": 13.202,
+    "s_total_zero_to_restored": 366.979,
+    "restore_exit": 0,
+    "https_after_restore": "200",
+    "newest_note_id_via_api": "209022",
+    "passed": true
+  }
+]
+```
+
+## uptime
+
+```json
+[
+  {
+    "code_rev": "3d8b747",
+    "code_dirty": false,
+    "server_rev": "ff2f135",
+    "recorded_at": "2026-12-02T09:18:59Z",
+    "name": "onebox-1gb",
+    "s_until_first_up": 64,
+    "s_app_stopped_to_down": 117,
+    "s_app_started_to_up": 53,
+    "poll_interval_s": 10
   }
 ]
 ```

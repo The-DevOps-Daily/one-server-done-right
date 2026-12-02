@@ -1,0 +1,6 @@
+Dec 02 09:25:24 onebox-1gb kernel: node-MainThread invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=0
+Dec 02 09:25:24 onebox-1gb kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/user.slice/user-1000.slice/session-42.scope,task=python3,pid=6904,uid=1000
+Dec 02 09:25:24 onebox-1gb kernel: Out of memory: Killed process 6904 (python3) total-vm:805488kB, anon-rss:644948kB, file-rss:2388kB, shmem-rss:0kB, UID:1000 pgtables:1340kB oom_score_adj:0
+Dec 02 09:31:28 onebox-1gb kernel: python3 invoked oom-killer: gfp_mask=0x140dca(GFP_HIGHUSER_MOVABLE|__GFP_ZERO|__GFP_COMP), order=0, oom_score_adj=0
+Dec 02 09:31:28 onebox-1gb kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/user.slice/user-1000.slice/session-70.scope,task=python3,pid=13957,uid=1000
+Dec 02 09:31:28 onebox-1gb kernel: Out of memory: Killed process 13957 (python3) total-vm:805488kB, anon-rss:648328kB, file-rss:2364kB, shmem-rss:0kB, UID:1000 pgtables:1340kB oom_score_adj:0

@@ -6,7 +6,7 @@ reboots, `kill -9`, a memory spike with and without swap, a full restore onto a 
 droplet, and an uptime check that has to notice the app is down.
 
 Companion repo for the DevOps Daily post
-[Your app on one $6 droplet, done properly](https://devops-daily.com/posts/one-server-done-right-2027).
+[Your App on One $6 Droplet, Done Properly (2027 Edition)](https://devops-daily.com/posts/one-server-done-right-2027).
 
 ## Run it on your own droplet
 
@@ -81,7 +81,26 @@ that the concurrency test can fail.
 
 ## Results
 
-See [results/summary.md](results/summary.md).
+Recorded on 2 December 2026 in `fra1`, Ubuntu 26.04, on fresh droplets built from
+commit `ff2f135` (`/etc/onebox-version` on each server). Full data in
+[results/summary.md](results/summary.md) and the files next to it.
+
+| Test | $6 droplet (1 GiB) | $4 droplet (512 MiB) |
+|---|---|---|
+| Create to HTTPS, incl. first-boot reboot | 4 min 42 s | 5 min 55 s |
+| Hardening checks | 33 of 33 | 33 of 33 |
+| Reboot to HTTPS 200 (5 runs) | 30.6 to 34.3 s | 26.0 to 26.5 s |
+| `kill -9` app / Caddy / Postgres | 2.4-2.6 / 2.4-2.5 / 6.0-6.2 s | 2.3-2.5 / 2.2-2.4 / 5.7-7.7 s |
+| Postgres and Caddy without our `Restart=` drop-in | stay down | stay down |
+| p95 at 200 req/s | 49 ms | 53 ms |
+| At 400 req/s | CPU bound, p95 1.17 s, 0% failed | memory bound, 160 req/s served, 7.7% failed |
+| 768 MB / 384 MB job under load, no swap | job OOM-killed (exit 137), services fine | job OOM-killed, services fine |
+| Same job with swap | finished in 82 s, app p95 63-74 ms, 0 errors | finished in 49-53 s, app p95 86-1,049 ms, 0 errors |
+| Backup (73 MB DB + 99 MB files) | 13.1 s | - |
+| New droplet to restored and verified | 6 min 7 s (restore itself 13.2 s) | - |
+| Uptime check: app stopped to `DOWN` | 117 s | - |
+
+Runs on earlier commits are kept in [results/earlier-revisions](results/earlier-revisions).
 
 ## License
 

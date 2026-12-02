@@ -1,0 +1,22 @@
+{
+  "code_rev": "82ba464",
+  "code_dirty": false,
+  "server_rev": "ff2f135",
+  "recorded_at": "2026-12-02T09:30:38Z",
+  "name": "onebox-1gb",
+  "label": "swap-on-2",
+  "size": "s-1vcpu-1gb",
+  "swap": "on",
+  "spike_mb": 768,
+  "rate": 50,
+  "start_ms": 1796203671334,
+  "spike_start_ms": 1796203702077,
+  "spike_end_ms": 1796203785655,
+  "end_ms": 1796203825730,
+  "spike_output": "allocated 768 MB in 4.7 s\npass 1: touched 768 MB in 17.8 s\npass 2: touched 768 MB in 14.5 s\npass 3: touched 768 MB in 15.0 s\ndone in 82.2 s\nexit=0",
+  "spike_exit": 0,
+  "counters_before": "1,0,0,0",
+  "counters_after": "1,0,0,0",
+  "counters": "oom_kill,app_restarts,caddy_restarts,postgres_restarts",
+  "oom_kills_whole_run": 0
+}
