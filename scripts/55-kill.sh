@@ -19,6 +19,10 @@ wait_healthy() { # prints ms until healthy, or "timeout" after $1 ms
 for unit in app caddy "$pg"; do
   for i in $(seq 1 "$N"); do
     pid=$(systemctl show -p MainPID --value "$unit")
+    if [ "$pid" = 0 ]; then
+      printf '{"unit":"%s","run":%d,"ms_to_healthy":"not running before the kill","restarts":%s}\n' "$unit" "$i" "$(systemctl show -p NRestarts --value "$unit")"
+      sudo systemctl start "$unit"; sleep 3; continue
+    fi
     t0=$(ms); sudo kill -9 "$pid"
     if [ "$unit" = caddy ]; then
       # Caddy is not on the localhost:3000 path; time HTTPS through it instead.
@@ -37,7 +41,17 @@ for unit in app caddy "$pg"; do
     sleep 3
   done
 done
-# Without the drop-in, the packaged Postgres unit stays dead.
+# Without the drop-ins, the packaged Postgres and Caddy units stay dead.
+for unit in caddy; do
+  sudo mv /etc/systemd/system/caddy.service.d/10-onebox.conf /root/caddy-restart.conf.off
+  sudo systemctl daemon-reload
+  pid=$(systemctl show -p MainPID --value caddy); sudo kill -9 "$pid"; sleep 30
+  printf '{"unit":"caddy","variant":"packaged unit, no Restart= drop-in","ms_to_healthy":"n/a","state_after_30s":"%s","restarts":%s}\n' \
+    "$(systemctl is-active caddy || true)" "$(systemctl show -p NRestarts --value caddy)"
+  sudo mv /root/caddy-restart.conf.off /etc/systemd/system/caddy.service.d/10-onebox.conf
+  sudo systemctl daemon-reload
+  sudo systemctl start caddy
+done
 sudo mv /etc/systemd/system/postgresql@.service.d/10-onebox.conf /root/pg-restart.conf.off
 sudo systemctl daemon-reload
 pid=$(systemctl show -p MainPID --value "$pg"); t0=$(ms); sudo kill -9 "$pid"

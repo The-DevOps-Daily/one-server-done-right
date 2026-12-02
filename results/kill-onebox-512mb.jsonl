@@ -1,0 +1,6 @@
+{"unit":"app","run":1,"ms_to_healthy":"2855","old_pid":1422,"new_pid":3576,"restarts":1}
+{"unit":"app","run":2,"ms_to_healthy":"2563","old_pid":3576,"new_pid":3716,"restarts":2}
+{"unit":"app","run":3,"ms_to_healthy":"2494","old_pid":3716,"new_pid":3857,"restarts":3}
+{"unit":"app","run":4,"ms_to_healthy":"2425","old_pid":3857,"new_pid":3990,"restarts":4}
+{"unit":"app","run":5,"ms_to_healthy":"2492","old_pid":3990,"new_pid":4123,"restarts":5}
+{"unit":"caddy","run":1,"ms_to_healthy":"timeout","old_pid":933,"new_pid":0,"restarts":0}

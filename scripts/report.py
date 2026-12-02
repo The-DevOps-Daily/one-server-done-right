@@ -6,6 +6,7 @@ import glob
 import json
 import os
 import statistics
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -130,7 +131,8 @@ def main():
             by.setdefault(key, []).append(r)
         out["kill"].append({"name": name, "units": {
             k: {"ms_to_healthy": [r["ms_to_healthy"] for r in v],
-                **({"state_after_60s": v[0].get("state_after_60s"), "app_healthz": v[0].get("app_healthz")} if "variant" in v[0] else {})}
+                **({k2: v[0][k2] for k2 in v[0] if k2 not in ("unit", "run", "variant", "ms_to_healthy", "old_pid", "new_pid")}
+                   if "variant" in v[0] else {})}
             for k, v in by.items()}})
     for p in sorted(glob.glob(f"{RES}/backup-*.json")):
         out["backup"].append({"name": os.path.basename(p)[7:-5], **load(p)})
@@ -139,13 +141,21 @@ def main():
     for p in sorted(glob.glob(f"{RES}/uptime-*.json")):
         d = load(p); revs.add(d["code_rev"]); d.pop("final_state", None); out["uptime"].append(d)
 
-    if len(revs) > 1 and not allow_mixed:
-        sys.exit(f"results come from more than one code revision: {sorted(revs)} (use --allow-mixed to override)")
+    # What ran on the servers is app/ and deploy/. Commits that only touch the operator
+    # scripts or docs do not change it, so compare the last server-side commit of each run.
+    def server_rev(rev):
+        r = subprocess.run(["git", "-C", ROOT, "log", "-1", "--format=%h", rev, "--", "app", "deploy", ":!deploy/*.example", ":!app/test.mjs", ":!app/break-quota-lock.sh"],
+                           capture_output=True, text=True)
+        return r.stdout.strip() or f"unknown({rev})"
+    server_revs = {server_rev(r) for r in revs}
+    if len(server_revs) > 1 and not allow_mixed:
+        sys.exit(f"results come from more than one server-side revision: {sorted(server_revs)} (use --allow-mixed to override)")
     out["code_revs"] = sorted(revs)
+    out["server_revs"] = sorted(server_revs)
     with open(f"{RES}/summary.json", "w") as f:
         json.dump(out, f, indent=2)
 
-    md = ["# Results", "", f"Code revision(s): {', '.join(sorted(revs))}", ""]
+    md = ["# Results", "", f"Server-side revision: {', '.join(sorted(server_revs))} (scripts: {', '.join(sorted(revs))})", ""]
     if out["load"]:
         md += ["## Step load", "", "| size | swap | target req/s | got req/s | p50 ms | p95 ms | p99 ms | failed % | min MemAvailable MB | max swap used MB | OOM kills | CPU % |",
                "|---|---|---|---|---|---|---|---|---|---|---|---|"]

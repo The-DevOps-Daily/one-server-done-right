@@ -156,6 +156,9 @@ step "Caddy: HTTPS for $DOMAIN"
   sed "s/__DOMAIN__/$DOMAIN/" "$FILES/Caddyfile"
 } > /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -1
+install -d /etc/systemd/system/caddy.service.d
+install -m 644 "$FILES/caddy-restart.conf" /etc/systemd/system/caddy.service.d/10-onebox.conf
+systemctl daemon-reload
 systemctl enable caddy >/dev/null 2>&1
 systemctl reload-or-restart caddy
 
