@@ -40,5 +40,5 @@ Tick each line on your own server. Every item has a command that proves it.
 ## Know the limits
 
 - [ ] One server is one point of failure. Write down how long a restore takes (your restore test) and decide if that is acceptable.
-- [ ] Swap is a safety net, not more RAM. If the box uses swap during normal traffic, resize it.
+- [ ] Swap is a safety net, not more RAM. If the box keeps swapping in and out during normal traffic (`vmstat 1`, columns si and so), resize it.
 - [ ] Move to a managed database or App Platform when you need failover, point-in-time recovery or zero-downtime deploys.

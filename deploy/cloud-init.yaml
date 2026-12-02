@@ -11,7 +11,7 @@ write_files:
   - path: /root/onebox.env
     permissions: '0600'
     content: |
-      ONEBOX_TARBALL="https://github.com/The-DevOps-Daily/one-server-done-right/archive/refs/heads/main.tar.gz"
+      ONEBOX_TARBALL="https://github.com/The-DevOps-Daily/one-server-done-right/archive/refs/tags/v1.0.0.tar.gz"
       DOMAIN=""
       ACME_EMAIL=""
 runcmd:

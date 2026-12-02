@@ -11,7 +11,7 @@ Companion repo for the DevOps Daily post
 ## Run it on your own droplet
 
 Create an Ubuntu 26.04 droplet and paste [`deploy/cloud-init.yaml`](deploy/cloud-init.yaml)
-into the user data field. Or, on an existing droplet:
+into the user data field. It runs `deploy/setup.sh` from the `v1.0.0` tag as root, so read it first. Or, on an existing droplet:
 
 ```bash
 git clone https://github.com/The-DevOps-Daily/one-server-done-right
@@ -24,7 +24,7 @@ Then copy your backup settings over SSH (never in user data) and turn on the tim
 
 ```bash
 chmod 600 backup.env
-ssh deploy@<ip> 'sudo sh -c "umask 077; cat > /etc/app/backup.env" && sudo systemctl enable --now onebox-backup.timer' < backup.env
+ssh deploy@<ip> 'sudo sh -c "umask 077; rm -f /etc/app/backup.env; cat > /etc/app/backup.env" && sudo systemctl enable --now onebox-backup.timer' < backup.env
 ```
 
 `backup.env` holds `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `AWS_ACCESS_KEY_ID` and
@@ -87,20 +87,24 @@ commit `ff2f135` (`/etc/onebox-version` on each server). Full data in
 
 | Test | $6 droplet (1 GiB) | $4 droplet (512 MiB) |
 |---|---|---|
-| Create to HTTPS, incl. first-boot reboot | 4 min 42 s | 5 min 55 s |
+| Create to HTTPS, incl. first-boot reboot | 5 min 55 s | 4 min 42 s |
 | Hardening checks | 33 of 33 | 33 of 33 |
 | Reboot to HTTPS 200 (5 runs) | 30.6 to 34.3 s | 26.0 to 26.5 s |
 | `kill -9` app / Caddy / Postgres | 2.4-2.6 / 2.4-2.5 / 6.0-6.2 s | 2.3-2.5 / 2.2-2.4 / 5.7-7.7 s |
 | Postgres and Caddy without our `Restart=` drop-in | stay down | stay down |
 | p95 at 200 req/s | 49 ms | 53 ms |
-| At 400 req/s | CPU bound, p95 1.17 s, 0% failed | memory bound, 160 req/s served, 7.7% failed |
-| 768 MB / 384 MB job under load, no swap | job OOM-killed (exit 137), services fine | job OOM-killed, services fine |
-| Same job with swap | finished in 82 s, app p95 63-74 ms, 0 errors | finished in 49-53 s, app p95 86-1,049 ms, 0 errors |
-| Backup (73 MB DB + 99 MB files) | 13.1 s | - |
+| At 400 req/s | CPU at 97%, p95 1.17 s, 0% failed, 386 not started | heavy swapping, 147 good responses/s, 9,733 not started |
+| 768 / 384 MiB job under load, no swap | job OOM-killed (exit 137), services fine | job OOM-killed, services fine |
+| Same job with swap | finished in 82 s, app p95 58-62 ms over 90 s, 0 errors | finished in 49-53 s, app p95 33-302 ms over 90 s, 0 errors |
+| Backup (70 MiB DB + 98 MiB files) | 13.1 s | - |
 | New droplet to restored and verified | 6 min 7 s (restore itself 13.2 s) | - |
 | Uptime check: app stopped to `DOWN` | 117 s | - |
 
 Runs on earlier commits are kept in [results/earlier-revisions](results/earlier-revisions).
+The `boots` field in `provision-onebox-1gb.json` and `provision-onebox-512mb.json` is one
+too low (a counting bug fixed in 82ba464); both droplets did reboot once, which is what
+`10-create.sh` waits for. Spend: [results/cost-2026-12-02.md](results/cost-2026-12-02.md);
+cleanup check: [results/cleanup-2026-12-02.txt](results/cleanup-2026-12-02.txt).
 
 ## License
 

@@ -42,7 +42,7 @@ def mem_stats(rows):
     cpu = (last["cpu_busy_jiffies"] - first["cpu_busy_jiffies"]) / max(1, last["cpu_total_jiffies"] - first["cpu_total_jiffies"])
     return {
         "min_available_mb": round(min(r["mem_available_kb"] for r in rows) / 1024),
-        "max_swap_used_mb": round(max(r["swap_total_kb"] - r["swap_free_kb"] for r in rows) / 1024),
+        "max_swap_used_mb": round(max(r["swap_total_kb"] - r["swap_free_kb"] for r in rows) / 1024, 1),
         "swap_in_pages": last["pswpin"] - first["pswpin"],
         "swap_out_pages": last["pswpout"] - first["pswpout"],
         "major_faults": last["pgmajfault"] - first["pgmajfault"],
@@ -65,6 +65,9 @@ def k6_stats(path):
         "p99_ms": round(d.get("p(99)", float("nan")), 1),
         "max_ms": round(d["max"], 1),
         "failed_pct": round(m["http_req_failed"]["value"] * 100, 2),
+        "ok_req_per_s": round(m["http_reqs"]["rate"] * (1 - m["http_req_failed"]["value"]), 2),
+        "ok_requests": round(m["http_reqs"]["count"] * (1 - m["http_req_failed"]["value"])),
+        "data_received_mib_per_s": round(m["data_received"]["rate"] / MB, 2),
         "dropped_iterations": m.get("dropped_iterations", {}).get("count", 0),
     }
 
@@ -133,6 +136,11 @@ def main():
             "errors_before": bad(before), "errors_during": bad(during), "requests_during": len(during),
             "dropped_iterations": k6s.get("dropped_iterations", {}).get("count", 0),
             "p95_per_5s_by_start": {str(k): pct(v, 95) for k, v in sorted(per5.items())},
+            # Same-length window for every run, so short (killed) and long (finished) jobs compare fairly.
+            "p95_90s_after_spike_start_ms": pct([r[1] for r in reqs if a <= r[0] <= a + 90000], 95),
+            "max_90s_after_spike_start_ms": round(max((r[1] for r in reqs if a <= r[0] <= a + 90000), default=0), 1),
+            "job_seconds": (float(__import__("re").search(r"done in ([0-9.]+) s", d["spike_output"]).group(1))
+                            if "done in" in d["spike_output"] else None),
             **{("window_" + k): v for k, v in mem_stats(window(rows, a - 1000, b + 1000)).items()},
         })
     for p in sorted(glob.glob(f"{RES}/reboot-*.json")):

@@ -1,0 +1,12 @@
+# Cleanup check, 2026-12-02T10:02:32Z
+$ doctl compute droplet list (names containing onebox)
+0
+$ doctl compute firewall list (names containing onebox)
+0
+$ doctl monitoring uptime list (names starting onebox-)
+0
+$ doctl spaces keys list (names starting onebox-)
+0
+$ doctl compute tag list (do-onebox)
+0
+bucket onebox-backups-*: removed with 'aws s3 rb --force' at 09:46 UTC (remove_bucket: onebox-backups-901fda)

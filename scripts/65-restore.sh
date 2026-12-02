@@ -10,7 +10,7 @@ t0=$(now_ms)
 t_ready=$(now_ms)
 target "$NAME"
 # Stream the settings straight into a root-only file: never a world-readable copy in /tmp.
-ssh_to "$IP" 'sudo sh -c "umask 077; cat > /etc/app/backup.env"' < "$ENVF"
+ssh_to "$IP" 'sudo sh -c "umask 077; rm -f /etc/app/backup.env; cat > /etc/app/backup.env"' < "$ENVF"
 t_r0=$(now_ms)
 set +e
 restore_out=$(ssh_to "$IP" "sudo RESTORE_HOST=$SOURCE_HOST onebox-restore 2>&1")
