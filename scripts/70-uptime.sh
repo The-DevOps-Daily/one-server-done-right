@@ -7,7 +7,7 @@ NAME="${1:?name}"; target "$NAME"
 api() { curl -fsS -H @<(printf 'Authorization: Bearer %s\n' "$DIGITALOCEAN_ACCESS_TOKEN") "https://api.digitalocean.com/v2$1"; }
 check_id=$(doctl monitoring uptime create "onebox-$NAME" --target "https://$HOST/healthz" --type https \
   --regions us_east,eu_west --format ID --no-header)
-trap 'doctl monitoring uptime delete "$check_id" -f >/dev/null 2>&1 || true; ssh_to "$IP" "sudo systemctl start app" >/dev/null 2>&1 || true' EXIT
+trap 'doctl monitoring uptime delete "$check_id" >/dev/null 2>&1 || true; ssh_to "$IP" "sudo systemctl start app" >/dev/null 2>&1 || true' EXIT
 status() { api "/uptime/checks/$check_id/state" | jq -r '[.state.regions[]?.status] | unique | join(",")'; }
 poll_until() { # $1 = wanted status; prints seconds since $2 (ms)
   while [ "$(status)" != "$1" ]; do

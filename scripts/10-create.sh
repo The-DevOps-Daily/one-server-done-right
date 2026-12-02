@@ -36,7 +36,7 @@ done
 t_ready=$(now_ms)
 log "ready (after first-boot reboot) at $(( (t_ready - t0) / 1000 )) s"
 
-boots=$(ssh_to "$ip" 'sudo journalctl --list-boots --no-pager -q | grep -c '^ *-\?[0-9]'')
+boots=$(ssh_to "$ip" "sudo journalctl --list-boots --no-pager -q | grep -c '^ *-\\?[0-9]'")
 ssh_to "$ip" 'sudo cat /var/log/onebox-setup.log' > "$RESULTS/setup-log-$NAME.txt" 2>/dev/null || true
 jq -n --arg name "$NAME" --arg size "$SIZE" --arg image "$IMAGE" --arg region "$REGION" \
   --arg id "$id" --arg host "$host" --arg rev "$(code_rev)" --arg dirty "$(code_dirty)" \

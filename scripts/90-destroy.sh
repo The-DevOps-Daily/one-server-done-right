@@ -6,7 +6,7 @@ for id in $(doctl compute droplet list --tag-name "$TAG" --format ID --no-header
   doctl compute droplet delete -f "$id" && log "deleted droplet $id"
 done
 for id in $(doctl monitoring uptime list --format ID,Name --no-header | awk '$2 ~ /^onebox-/{print $1}'); do
-  doctl monitoring uptime delete -f "$id" && log "deleted uptime check $id"
+  doctl monitoring uptime delete "$id" && log "deleted uptime check $id"
 done
 fw=$(doctl compute firewall list --format ID,Name --no-header | awk -v n="$FIREWALL_NAME" '$2==n{print $1}')
 [ -n "$fw" ] && doctl compute firewall delete -f "$fw" && log "deleted firewall $fw"

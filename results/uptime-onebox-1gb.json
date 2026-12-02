@@ -1,0 +1,35 @@
+{
+  "code_rev": "3d8b747",
+  "code_dirty": false,
+  "server_rev": "ff2f135",
+  "recorded_at": "2026-12-02T09:18:59Z",
+  "name": "onebox-1gb",
+  "s_until_first_up": 64,
+  "s_app_stopped_to_down": 117,
+  "s_app_started_to_up": 53,
+  "final_state": {
+    "state": {
+      "alert_count": 0,
+      "days_to_ssl_expiry": 89,
+      "regions": {
+        "eu_west": {
+          "status": "UP",
+          "status_changed_at": "2026-12-02T09:18:57Z",
+          "thirty_day_uptime_percentage": 50
+        },
+        "us_east": {
+          "status": "UP",
+          "status_changed_at": "2026-12-02T09:18:53Z",
+          "thirty_day_uptime_percentage": 50
+        }
+      },
+      "previous_outage": {
+        "region": "eu_west",
+        "started_at": "2026-12-02T09:17:57Z",
+        "ended_at": "2026-12-02T09:18:57Z",
+        "duration_seconds": 60
+      }
+    }
+  },
+  "poll_interval_s": 10
+}
