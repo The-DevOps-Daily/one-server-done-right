@@ -43,7 +43,10 @@ tok=$(sudo awk -F= '/^API_TOKEN=/{print $2}' /etc/app/app.env)
 echo "upload over 5 MB|$(head -c 6000000 /dev/zero | curl -s -o /dev/null -w '%{http_code}' -H @<(printf 'Authorization: Bearer %s\n' "$tok") --data-binary @- http://127.0.0.1:3000/api/files)"
 echo "app.env readable by others|$(stat -c %a /etc/app/app.env | grep -q '[1-7]$' && echo yes || echo no)"
 echo "app MemoryMax set|$( [ "$(systemctl show app -p MemoryMax --value)" != infinity ] && echo yes || echo no)"
-echo "app can reach metadata service|$(sudo systemd-run --wait --pipe -q -p User=app -p IPAddressDeny=169.254.169.254 curl -s -m 3 -o /dev/null -w '%{http_code}' http://169.254.169.254/metadata/v1/id; echo " exit=$?" | grep -q 'exit=0' && echo yes || echo no)"
+deny=$(systemctl show app -p IPAddressDeny --value)
+code=$(sudo systemd-run --wait --pipe -q -p User=app -p "IPAddressDeny=$deny" curl -s -m 3 -o /dev/null -w '%{http_code}' http://169.254.169.254/metadata/v1/id || true)
+echo "app can reach metadata service|$([ "$code" = 200 ] && echo yes || echo "no (IPAddressDeny=$deny)")"
+echo "metadata service without the deny rule|$(sudo systemd-run --wait --pipe -q -p User=app curl -s -m 3 -o /dev/null -w '%{http_code}' http://169.254.169.254/metadata/v1/id || true)"
 echo "unattended-upgrades allows nodesource+caddy|$(sudo unattended-upgrade --dry-run -d 2>&1 | grep -m1 'Allowed origins' | grep -q 'deb.nodesource.com.*dl.cloudsmith.io' && echo yes || echo no)"
 echo "automatic reboot|$(apt-config dump | awk -F'"' '/Unattended-Upgrade::Automatic-Reboot "/{print $2}')"
 echo "automatic reboot time|$(apt-config dump | awk -F'"' '/Automatic-Reboot-Time/{print $2}')"
@@ -58,7 +61,7 @@ while IFS='|' read -r c g; do
     "sshd permitrootlogin") w=no;; "sshd passwordauthentication") w=no;; ufw) w=active;;
     "swap active") w=/swapfile;; vm.swappiness) w=10;; "listening on public interfaces") w="22 80 443";;
     "postgres TCP listener") w=0;; "app restart policy") w=on-failure;; "postgres restart policy") w=on-failure;;
-    "app MemoryMax set") w=yes;; "upload over 5 MB") w=413;; "app.env readable by others") w=no;; "app can reach metadata service") w=no;;
+    "app MemoryMax set") w=yes;; "upload over 5 MB") w=413;; "app.env readable by others") w=no;; "app can reach metadata service") w="no (IPAddressDeny=169.254.169.254/32)";; "metadata service without the deny rule") w=200;;
     "unattended-upgrades allows nodesource+caddy") w=yes;; "automatic reboot") w=true;; "automatic reboot time") w=04:30;;
     "journald persistent") w=yes;; "journald cap") w=300M;; "backup timer") w="${WANT_BACKUP_TIMER:-enabled}";; "do-agent (metrics)") w=active;;
     *) w="?";;
