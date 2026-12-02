@@ -1,0 +1,16 @@
+{
+  "name": "onebox-1gb",
+  "size": "s-1vcpu-1gb",
+  "image": "ubuntu-26-04-x64",
+  "region": "fra1",
+  "droplet_id": "625544586",
+  "host": "207-154-247-141.sslip.io",
+  "code_rev": "ff2f135",
+  "code_dirty": false,
+  "server_rev": "ff2f135",
+  "started_at": "2026-12-02T08:38:36Z",
+  "s_to_active": 36.707,
+  "s_to_first_https": 315.503,
+  "s_to_ready": 354.579,
+  "boots": 1
+}
