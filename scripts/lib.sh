@@ -35,3 +35,16 @@ redact() { sed "s/${OPERATOR_IP//./\\.}/OPERATOR_IP/g"; }
 
 now_ms() { date +%s%3N; }
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
+
+LOAD_NAME="${LOAD_NAME:-onebox-load}"
+ssh_load() { ssh "${SSH_OPTS[@]}" "root@$LOAD_IP" "$@"; }
+load_ip() { doctl compute droplet list --tag-name "$TAG" --format Name,PublicIPv4 --no-header | awk -v n="$LOAD_NAME" '$1==n{print $2}'; }
+# shellcheck disable=SC2034  # ID, IP and HOST are used by the scripts that source this file
+target() { # sets ID IP HOST for a droplet name
+  ID=$(droplet_id "$1"); [ -n "$ID" ] || { log "no droplet named $1 with tag $TAG"; exit 1; }
+  IP=$(droplet_ip "$ID"); HOST="${IP//./-}.sslip.io"
+}
+stamp() { # common fields for every result file
+  jq -n --arg rev "$(code_rev)" --arg dirty "$(code_dirty)" --arg at "$(date -u +%FT%TZ)" \
+    '{code_rev:$rev, code_dirty:($dirty=="true"), recorded_at:$at}'
+}

@@ -33,7 +33,7 @@ RAM_MB="$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)"
 step "Packages: update everything once, then install what we need"
 apt-get update -q
 apt-get -y -q -o Dpkg::Options::=--force-confold full-upgrade
-apt-get install -y -q ca-certificates curl gnupg ufw unattended-upgrades \
+apt-get install -y -q ca-certificates curl gnupg openssl ufw unattended-upgrades \
   postgresql restic rsync jq
 
 step "Swap"
@@ -137,6 +137,12 @@ rsync -a --delete --exclude node_modules "$REPO/app/" /opt/app/
 (cd /opt/app && npm ci --omit=dev --no-audit --no-fund --loglevel=error)
 chown -R root:root /opt/app
 [ -f /etc/app/app.env ] || install -m 640 -g app "$FILES/app.env" /etc/app/app.env
+if ! grep -q '^API_TOKEN=.\{32,\}' /etc/app/app.env; then
+  echo "API_TOKEN=$(openssl rand -hex 32)" >> /etc/app/app.env
+  echo "Generated an API token in /etc/app/app.env (clients send it as a Bearer token)"
+fi
+chown root:app /etc/app/app.env
+chmod 640 /etc/app/app.env
 APP_MEM_MAX=$(( RAM_MB * 35 / 100 ))
 sed "s/__MEMORY_MAX__/${APP_MEM_MAX}M/; s/__MEMORY_HIGH__/$(( APP_MEM_MAX * 85 / 100 ))M/" \
   "$FILES/app.service" > /etc/systemd/system/app.service

@@ -10,6 +10,11 @@ restic cat config >/dev/null 2>&1 || restic init
 
 # A manifest of what the backup must contain, used by the restore check. The app only
 # inserts rows, so everything up to these ids is in the dump that runs after this.
+# It lives in a root-only directory: /var/lib/app belongs to the app user, and root
+# must not write where a compromised app could plant a symlink.
+STATE=/var/lib/onebox-backup
+install -d -m 700 -o root -g root "$STATE"
+tmp=$(mktemp "$STATE/.manifest.XXXXXX")
 runuser -u postgres -- psql -d app -tAc "
   WITH m AS (SELECT (SELECT coalesce(max(id), 0) FROM notes) AS n, (SELECT coalesce(max(id), 0) FROM files) AS f)
   SELECT json_build_object(
@@ -20,12 +25,13 @@ runuser -u postgres -- psql -d app -tAc "
     'notes_md5', (SELECT md5(coalesce(string_agg(id || ':' || title || ':' || body, ',' ORDER BY id), '')) FROM notes WHERE id <= m.n),
     'files', (SELECT count(*) FROM files WHERE id <= m.f),
     'file_bytes', (SELECT coalesce(sum(bytes), 0) FROM files WHERE id <= m.f))
-  FROM m" > /var/lib/app/backup-manifest.json
+  FROM m" > "$tmp"
+mv -f "$tmp" "$STATE/backup-manifest.json"
 
 # --stdin-from-command fails the backup if pg_dump fails (a plain pipe would hide it).
 restic backup --quiet --tag db --stdin-filename app.dump \
   --stdin-from-command -- runuser -u postgres -- pg_dump --format=custom app
-restic backup --quiet --tag files /var/lib/app/uploads /var/lib/app/backup-manifest.json /etc/app/app.env /etc/caddy/Caddyfile
+restic backup --quiet --tag files /var/lib/app/uploads "$STATE/backup-manifest.json" /etc/app/app.env /etc/caddy/Caddyfile
 
 restic forget --quiet --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
 # Read back a random 5% of the data on Sundays so a broken repository shows up early.

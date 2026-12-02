@@ -1,0 +1,47 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 2s --health-timeout 2s --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: app
+      PGPASSWORD: app
+      PGDATABASE: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: npm ci
+        working-directory: app
+      - run: npm test
+        working-directory: app
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -S warning deploy/setup.sh deploy/files/onebox-backup deploy/files/onebox-restore scripts/*.sh scripts/remote/*.sh
+      - name: cloud-init schema
+        run: |
+          pip install --quiet pyyaml
+          python3 -c "import yaml; d = yaml.safe_load(open('deploy/cloud-init.yaml')); assert {'write_files','runcmd','power_state'} <= set(d)"

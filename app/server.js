@@ -15,6 +15,15 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const UPLOAD_DIR = process.env.UPLOAD_DIR || '/var/lib/app/uploads';
 const MAX_UPLOAD = Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024);
+// Total size of all uploads. A public box must not turn into a free file host.
+const STORAGE_QUOTA = Number(process.env.STORAGE_QUOTA_BYTES || 1024 * 1024 * 1024);
+// Every /api/* request needs "Authorization: Bearer <API_TOKEN>". setup.sh generates it.
+const API_TOKEN = process.env.API_TOKEN || '';
+if (API_TOKEN.length < 32) {
+  process.stderr.write('API_TOKEN must be set to at least 32 characters (see /etc/app/app.env)\n');
+  process.exit(1);
+}
+const TOKEN_BUF = Buffer.from(`Bearer ${API_TOKEN}`);
 const startedAt = Date.now();
 
 // PGHOST=/var/run/postgresql and peer auth: no password exists to leak.
@@ -22,6 +31,11 @@ const pool = new Pool({ max: Number(process.env.PG_POOL_MAX || 10) });
 
 function log(level, msg, extra = {}) {
   process.stdout.write(JSON.stringify({ level, msg, ...extra }) + '\n');
+}
+
+function authorized(req) {
+  const got = Buffer.from(String(req.headers.authorization || ''));
+  return got.length === TOKEN_BUF.length && crypto.timingSafeEqual(got, TOKEN_BUF);
 }
 
 function send(res, status, body) {
@@ -75,6 +89,10 @@ async function handle(req, res) {
     return send(res, 200, { ok: true, uptime_s: Math.round((Date.now() - startedAt) / 1000) });
   }
 
+  if (p.startsWith('/api/') && !authorized(req)) {
+    return send(res, 401, { error: 'missing or wrong bearer token' });
+  }
+
   if (p === '/api/notes' && req.method === 'GET') {
     const limit = Math.min(Number(url.searchParams.get('limit') || 20), 100);
     const { rows } = await pool.query(
@@ -103,6 +121,12 @@ async function handle(req, res) {
   }
 
   if (p === '/api/files' && req.method === 'POST') {
+    const declared = Number(req.headers['content-length'] || 0);
+    if (declared > MAX_UPLOAD) return send(res, 413, { error: 'file too large' });
+    const { rows: used } = await pool.query('SELECT coalesce(sum(bytes), 0)::bigint AS bytes FROM files');
+    if (Number(used[0].bytes) + Math.max(declared, 1) > STORAGE_QUOTA) {
+      return send(res, 507, { error: 'storage quota reached' });
+    }
     const name = String(req.headers['x-filename'] || 'upload.bin').replace(/[^\w.-]/g, '_').slice(0, 100);
     const tmp = path.join(UPLOAD_DIR, `.tmp-${crypto.randomUUID()}`);
     const hash = crypto.createHash('sha256');
