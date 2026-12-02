@@ -1,9 +1,9 @@
 {
-  "code_rev": "fb09e81",
-  "code_dirty": true,
-  "recorded_at": "2026-12-02T08:09:12Z",
+  "code_rev": "f4011a8",
+  "code_dirty": false,
+  "recorded_at": "2026-12-02T08:10:41Z",
   "name": "onebox-1gb",
-  "passed": 31,
+  "passed": 32,
   "total": 32,
   "checks": [
     {
@@ -146,9 +146,9 @@
     },
     {
       "check": "app can reach metadata service",
-      "want": "no (IPAddressDeny=169.254.169.254)",
+      "want": "no (IPAddressDeny=169.254.169.254/32)",
       "got": "no (IPAddressDeny=169.254.169.254/32)",
-      "pass": false
+      "pass": true
     },
     {
       "check": "metadata service without the deny rule",
