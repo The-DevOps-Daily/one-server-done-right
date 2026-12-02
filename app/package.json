@@ -1,0 +1,18 @@
+{
+  "name": "one-server-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Notes and file upload API used to test a single-server setup.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

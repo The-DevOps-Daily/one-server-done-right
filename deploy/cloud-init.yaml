@@ -1,0 +1,32 @@
+#cloud-config
+# Paste this into "Advanced options > Add initialization scripts (user data)"
+# when you create the droplet. It runs deploy/setup.sh from this repo once, on first boot.
+#
+# Do not put secrets (backup keys, passwords) in user data: any process on the
+# droplet can read it back from the metadata service. Copy them over SSH afterwards.
+#
+# Optional: set DOMAIN below to your own hostname (point its A record at the droplet
+# first). Without it, the server uses <ip>.sslip.io so HTTPS works with no DNS setup.
+write_files:
+  - path: /root/onebox.env
+    permissions: '0600'
+    content: |
+      ONEBOX_TARBALL=https://github.com/The-DevOps-Daily/one-server-done-right/archive/refs/heads/main.tar.gz
+      DOMAIN=
+      ACME_EMAIL=
+runcmd:
+  - - bash
+    - -c
+    - |
+      set -euo pipefail
+      set -a; . /root/onebox.env; set +a
+      [ -n "$DOMAIN" ] || unset DOMAIN
+      mkdir -p /root/onebox
+      curl -fsSL "$ONEBOX_TARBALL" | tar -xz -C /root/onebox --strip-components=1
+      cd /root/onebox && ./deploy/setup.sh > /var/log/onebox-setup.log 2>&1
+      echo "onebox setup finished $(date -u +%FT%TZ)" >> /var/log/onebox-setup.log
+# Load the new kernel if the first upgrade installed one.
+power_state:
+  mode: reboot
+  message: onebox first boot finished, rebooting for the new kernel
+  condition: test -f /var/run/reboot-required

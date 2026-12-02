@@ -1,0 +1,11 @@
+// Also patch the two third-party repos we added (Node.js and Caddy).
+Unattended-Upgrade::Origins-Pattern {
+        "site=deb.nodesource.com";
+        "site=dl.cloudsmith.io";
+};
+// Reboot by itself when an update needs it (new kernel, libc), inside a fixed window.
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+Unattended-Upgrade::Automatic-Reboot-Time "__REBOOT_TIME__";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";

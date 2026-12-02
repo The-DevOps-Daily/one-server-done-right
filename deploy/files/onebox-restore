@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Restore the latest backup (or the snapshots given as DB_SNAPSHOT / FILES_SNAPSHOT)
+# into this server, then check it against the manifest saved at backup time.
+# VERIFY_ONLY=1 skips the restore and runs only the check.
+set -euo pipefail
+set -a; . /etc/app/backup.env; set +a
+export RESTIC_CACHE_DIR=/var/cache/restic
+DB_SNAPSHOT="${DB_SNAPSHOT:-latest}"
+FILES_SNAPSHOT="${FILES_SNAPSHOT:-latest}"
+t0=$(date +%s.%N)
+elapsed() { awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}'; }
+
+if [ "${VERIFY_ONLY:-0}" != 1 ]; then
+  systemctl stop app.service
+
+  echo "restore database from snapshot $DB_SNAPSHOT"
+  runuser -u postgres -- dropdb --if-exists app
+  runuser -u postgres -- createdb -O app app
+  restic dump --tag db "$DB_SNAPSHOT" /app.dump \
+    | runuser -u postgres -- pg_restore --no-owner --role=app --exit-on-error -d app
+  echo "database done at $(elapsed) s"
+
+  echo "restore files from snapshot $FILES_SNAPSHOT"
+  restic restore --tag files "$FILES_SNAPSHOT" --target / --include /var/lib/app
+  chown -R app:app /var/lib/app
+  echo "files done at $(elapsed) s"
+
+  systemctl start app.service
+fi
+
+# Check: row counts and a checksum of every note, and every file against its sha256 name.
+want=$(cat /var/lib/app/backup-manifest.json)
+n=$(jq -r .max_note_id <<<"$want"); f=$(jq -r .max_file_id <<<"$want")
+got=$(runuser -u postgres -- psql -d app -tAc "
+  SELECT json_build_object(
+    'notes', (SELECT count(*) FROM notes WHERE id <= $n),
+    'notes_md5', (SELECT md5(coalesce(string_agg(id || ':' || title || ':' || body, ',' ORDER BY id), '')) FROM notes WHERE id <= $n),
+    'files', (SELECT count(*) FROM files WHERE id <= $f),
+    'file_bytes', (SELECT coalesce(sum(bytes), 0) FROM files WHERE id <= $f))")
+bad=0
+for k in notes notes_md5 files file_bytes; do
+  w=$(jq -r ".$k" <<<"$want"); g=$(jq -r ".$k" <<<"$got")
+  if [ "$w" = "$g" ]; then echo "ok   $k=$g"; else echo "FAIL $k: want $w, got $g"; bad=1; fi
+done
+mismatch=0
+while read -r sha; do
+  [ "$(sha256sum "/var/lib/app/uploads/$sha" | cut -d' ' -f1)" = "$sha" ] || mismatch=$((mismatch + 1))
+done < <(runuser -u postgres -- psql -d app -tAc "SELECT sha256 FROM files WHERE id <= $f")
+echo "files with a wrong checksum: $mismatch"
+[ "$mismatch" -eq 0 ] || bad=1
+
+for i in $(seq 1 30); do curl -fsS -m 2 http://127.0.0.1:3000/healthz >/dev/null 2>&1 && break; sleep 1; done
+curl -fsS -m 2 http://127.0.0.1:3000/healthz >/dev/null
+echo "restore finished in $(elapsed) s"
+exit "$bad"

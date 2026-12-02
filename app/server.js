@@ -1,0 +1,197 @@
+// A small notes + file upload API. One process, Postgres over the local
+// Unix socket, uploaded files on disk. Everything the server setup has to
+// look after: a database, files, logs and a health check.
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { pipeline } = require('node:stream/promises');
+const { Pool } = require('pg');
+
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '127.0.0.1';
+const UPLOAD_DIR = process.env.UPLOAD_DIR || '/var/lib/app/uploads';
+const MAX_UPLOAD = Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024);
+const startedAt = Date.now();
+
+// PGHOST=/var/run/postgresql and peer auth: no password exists to leak.
+const pool = new Pool({ max: Number(process.env.PG_POOL_MAX || 10) });
+
+function log(level, msg, extra = {}) {
+  process.stdout.write(JSON.stringify({ level, msg, ...extra }) + '\n');
+}
+
+function send(res, status, body) {
+  const json = JSON.stringify(body);
+  res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(json) });
+  res.end(json);
+}
+
+async function readJson(req, limit = 64 * 1024) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw Object.assign(new Error('body too large'), { status: 413 });
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  } catch {
+    throw Object.assign(new Error('invalid JSON'), { status: 400 });
+  }
+}
+
+async function migrate() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS notes (
+      id bigserial PRIMARY KEY,
+      title text NOT NULL,
+      body text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS files (
+      id bigserial PRIMARY KEY,
+      name text NOT NULL,
+      sha256 text NOT NULL,
+      bytes bigint NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS notes_created_at_idx ON notes (created_at DESC);
+  `);
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const p = url.pathname;
+
+  if (p === '/healthz' && req.method === 'GET') {
+    // Healthy means the whole path works: the database answers and the upload dir is writable.
+    await pool.query('SELECT 1');
+    await fsp.access(UPLOAD_DIR, fs.constants.W_OK);
+    return send(res, 200, { ok: true, uptime_s: Math.round((Date.now() - startedAt) / 1000) });
+  }
+
+  if (p === '/api/notes' && req.method === 'GET') {
+    const limit = Math.min(Number(url.searchParams.get('limit') || 20), 100);
+    const { rows } = await pool.query(
+      'SELECT id, title, body, created_at FROM notes ORDER BY created_at DESC LIMIT $1',
+      [limit],
+    );
+    return send(res, 200, rows);
+  }
+
+  if (p === '/api/notes' && req.method === 'POST') {
+    const { title, body = '' } = await readJson(req);
+    if (typeof title !== 'string' || !title.trim() || title.length > 200 || typeof body !== 'string') {
+      return send(res, 400, { error: 'title (1-200 chars) and body (string) are required' });
+    }
+    const { rows } = await pool.query(
+      'INSERT INTO notes (title, body) VALUES ($1, $2) RETURNING id, created_at',
+      [title.trim(), body.slice(0, 10000)],
+    );
+    return send(res, 201, rows[0]);
+  }
+
+  const noteMatch = p.match(/^\/api\/notes\/(\d+)$/);
+  if (noteMatch && req.method === 'GET') {
+    const { rows } = await pool.query('SELECT id, title, body, created_at FROM notes WHERE id = $1', [noteMatch[1]]);
+    return rows.length ? send(res, 200, rows[0]) : send(res, 404, { error: 'not found' });
+  }
+
+  if (p === '/api/files' && req.method === 'POST') {
+    const name = String(req.headers['x-filename'] || 'upload.bin').replace(/[^\w.-]/g, '_').slice(0, 100);
+    const tmp = path.join(UPLOAD_DIR, `.tmp-${crypto.randomUUID()}`);
+    const hash = crypto.createHash('sha256');
+    let bytes = 0;
+    try {
+      await pipeline(
+        req,
+        async function* (source) {
+          for await (const chunk of source) {
+            bytes += chunk.length;
+            if (bytes > MAX_UPLOAD) throw Object.assign(new Error('file too large'), { status: 413 });
+            hash.update(chunk);
+            yield chunk;
+          }
+        },
+        fs.createWriteStream(tmp, { flags: 'wx', mode: 0o640 }),
+      );
+      const sha256 = hash.digest('hex');
+      await fsp.rename(tmp, path.join(UPLOAD_DIR, sha256));
+      const { rows } = await pool.query(
+        'INSERT INTO files (name, sha256, bytes) VALUES ($1, $2, $3) RETURNING id',
+        [name, sha256, bytes],
+      );
+      return send(res, 201, { id: rows[0].id, sha256, bytes });
+    } catch (err) {
+      await fsp.rm(tmp, { force: true });
+      throw err;
+    }
+  }
+
+  const fileMatch = p.match(/^\/api\/files\/(\d+)$/);
+  if (fileMatch && req.method === 'GET') {
+    const { rows } = await pool.query('SELECT name, sha256, bytes FROM files WHERE id = $1', [fileMatch[1]]);
+    if (!rows.length) return send(res, 404, { error: 'not found' });
+    res.writeHead(200, {
+      'content-type': 'application/octet-stream',
+      'content-length': rows[0].bytes,
+      'content-disposition': `attachment; filename="${rows[0].name}"`,
+    });
+    return pipeline(fs.createReadStream(path.join(UPLOAD_DIR, rows[0].sha256)), res);
+  }
+
+  return send(res, 404, { error: 'not found' });
+}
+
+const server = http.createServer((req, res) => {
+  const t0 = process.hrtime.bigint();
+  handle(req, res)
+    .catch((err) => {
+      const status = err.status || 500;
+      if (status >= 500) log('error', err.message, { path: req.url });
+      if (!res.headersSent) send(res, status, { error: status >= 500 ? 'internal error' : err.message });
+      else res.destroy();
+    })
+    .finally(() => {
+      if (res.statusCode >= 500) {
+        const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+        log('warn', 'request failed', { method: req.method, path: req.url, status: res.statusCode, ms });
+      }
+    });
+});
+
+server.keepAliveTimeout = 65_000;
+
+async function start() {
+  // Postgres can come up a little after us on boot. Retry instead of crashing.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await migrate();
+      break;
+    } catch (err) {
+      if (attempt >= 30) throw err;
+      log('warn', 'database not ready, retrying', { attempt, error: err.message });
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  await fsp.mkdir(UPLOAD_DIR, { recursive: true });
+  server.listen(PORT, HOST, () => log('info', 'listening', { host: HOST, port: PORT, node: process.version }));
+}
+
+function shutdown(signal) {
+  log('info', 'shutting down', { signal });
+  server.close(() => pool.end().then(() => process.exit(0)));
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+start().catch((err) => {
+  log('error', 'startup failed', { error: err.message });
+  process.exit(1);
+});
