@@ -38,6 +38,11 @@ function authorized(req) {
   return got.length === TOKEN_BUF.length && crypto.timingSafeEqual(got, TOKEN_BUF);
 }
 
+async function usedBytes(db) {
+  const { rows } = await db.query('SELECT coalesce(sum(bytes), 0)::bigint AS bytes FROM files');
+  return Number(rows[0].bytes);
+}
+
 function send(res, status, body) {
   const json = JSON.stringify(body);
   res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(json) });
@@ -121,10 +126,20 @@ async function handle(req, res) {
   }
 
   if (p === '/api/files' && req.method === 'POST') {
-    const declared = Number(req.headers['content-length'] || 0);
-    if (declared > MAX_UPLOAD) return send(res, 413, { error: 'file too large' });
-    const { rows: used } = await pool.query('SELECT coalesce(sum(bytes), 0)::bigint AS bytes FROM files');
-    if (Number(used[0].bytes) + Math.max(declared, 1) > STORAGE_QUOTA) {
+    // Uploads must say their size up front (no chunked bodies). Node never hands us
+    // more body than Content-Length, and we count the bytes that really arrive.
+    if (req.headers['content-length'] === undefined) {
+      req.resume();
+      return send(res, 411, { error: 'Content-Length is required' });
+    }
+    const declared = Number(req.headers['content-length']);
+    if (!Number.isSafeInteger(declared) || declared > MAX_UPLOAD) {
+      req.resume();
+      return send(res, 413, { error: 'file too large' });
+    }
+    // Early answer without reading the body. The locked check below is the real one.
+    if ((await usedBytes(pool)) + declared > STORAGE_QUOTA) {
+      req.resume();
       return send(res, 507, { error: 'storage quota reached' });
     }
     const name = String(req.headers['x-filename'] || 'upload.bin').replace(/[^\w.-]/g, '_').slice(0, 100);
@@ -144,13 +159,32 @@ async function handle(req, res) {
         },
         fs.createWriteStream(tmp, { flags: 'wx', mode: 0o640 }),
       );
+      if (bytes !== declared) throw Object.assign(new Error('body shorter than Content-Length'), { status: 400 });
       const sha256 = hash.digest('hex');
-      await fsp.rename(tmp, path.join(UPLOAD_DIR, sha256));
-      const { rows } = await pool.query(
-        'INSERT INTO files (name, sha256, bytes) VALUES ($1, $2, $3) RETURNING id',
-        [name, sha256, bytes],
-      );
-      return send(res, 201, { id: rows[0].id, sha256, bytes });
+
+      // Check the quota and insert in one transaction, under a lock, so two uploads
+      // at the same time cannot both fit into the last free space.
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('files_quota'))");
+        if ((await usedBytes(client)) + bytes > STORAGE_QUOTA) {
+          await client.query('ROLLBACK');
+          throw Object.assign(new Error('storage quota reached'), { status: 507 });
+        }
+        await fsp.rename(tmp, path.join(UPLOAD_DIR, sha256));
+        const { rows } = await client.query(
+          'INSERT INTO files (name, sha256, bytes) VALUES ($1, $2, $3) RETURNING id',
+          [name, sha256, bytes],
+        );
+        await client.query('COMMIT');
+        return send(res, 201, { id: rows[0].id, sha256, bytes });
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
     } catch (err) {
       await fsp.rm(tmp, { force: true });
       throw err;

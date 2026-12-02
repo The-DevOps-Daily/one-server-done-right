@@ -5,7 +5,8 @@
 NAME="${1:?name}"; SIZE="${2:-s-1vcpu-1gb}"
 ud="$(mktemp)"; trap 'rm -f "$ud"' EXIT
 if [ -n "${ONEBOX_TARBALL:-}" ]; then
-  sed "s|^      ONEBOX_TARBALL=.*|      ONEBOX_TARBALL=$ONEBOX_TARBALL|" "$ROOT/deploy/cloud-init.yaml" > "$ud"
+  url="${ONEBOX_TARBALL//&/\\&}"   # & means "the match" in a sed replacement
+  sed "s|^      ONEBOX_TARBALL=.*|      ONEBOX_TARBALL=\"$url\"|" "$ROOT/deploy/cloud-init.yaml" > "$ud"
 else
   cp "$ROOT/deploy/cloud-init.yaml" "$ud"
 fi

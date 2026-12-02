@@ -1,0 +1,9 @@
+# 2026-12-02, load droplet (Ubuntu 26.04, Node 26.14.0, Postgres 18), app/test.mjs
+# With the advisory lock: 3 of 3 runs passed (4 of 4 tests each).
+# With the pg_advisory_xact_lock line removed, 5 runs:
+run 1: passed
+run 2: passed
+run 3: FAILED   actual: [ 201, 201 ]  (both concurrent uploads were accepted, quota exceeded)
+run 4: FAILED   actual: [ 201, 201 ]
+run 5: passed
+without the lock: 2 of 5 runs failed
