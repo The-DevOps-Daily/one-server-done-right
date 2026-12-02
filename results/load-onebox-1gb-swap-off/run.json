@@ -1,0 +1,42 @@
+{
+  "code_rev": "71a56a0",
+  "code_dirty": true,
+  "server_rev": "ff2f135",
+  "recorded_at": "2026-12-02T09:04:45Z",
+  "name": "onebox-1gb",
+  "label": "swap-off",
+  "swap": "off",
+  "size": "<nil>",
+  "steps": [
+    {
+      "rate": 25,
+      "start_ms": 1796201888051,
+      "end_ms": 1796201949468,
+      "k6_exit": 0
+    },
+    {
+      "rate": 50,
+      "start_ms": 1796201966204,
+      "end_ms": 1796202027616,
+      "k6_exit": 0
+    },
+    {
+      "rate": 100,
+      "start_ms": 1796202044633,
+      "end_ms": 1796202106123,
+      "k6_exit": 0
+    },
+    {
+      "rate": 200,
+      "start_ms": 1796202122926,
+      "end_ms": 1796202184590,
+      "k6_exit": 0
+    },
+    {
+      "rate": 400,
+      "start_ms": 1796202201461,
+      "end_ms": 1796202264215,
+      "k6_exit": 0
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# 2026-12-02 ~09:13 UTC, onebox-512mb, after the swap-on step load run (400 req/s step left 234 MB in swap):
+# `sudo swapoff -a` was OOM-killed twice (kernel log: "Out of memory: Killed process ... (swapoff)").
+# The 40-load.sh swap-off run stopped there. To run it, we restarted Caddy and the app to release memory first:
+Mem:             453         215           9           8         256         237
+Swap:            905          49         856
+swapoff_rc=0
+Mem:             453         252           6          38         251         200
+Swap:              0           0           0
+Dec 02 09:12:35 onebox-512mb kernel: swapoff invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=-1000
+Dec 02 09:12:36 onebox-512mb kernel: Out of memory: Killed process 10588 (swapoff) total-vm:7680kB, anon-rss:168kB, file-rss:2404kB, shmem-rss:0kB, UID:0 pgtables:56kB oom_score_adj:-1000
+Dec 02 09:13:28 onebox-512mb kernel: swapoff invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=-1000
+Dec 02 09:13:29 onebox-512mb kernel: Out of memory: Killed process 10743 (swapoff) total-vm:7680kB, anon-rss:176kB, file-rss:2404kB, shmem-rss:0kB, UID:0 pgtables:52kB oom_score_adj:-1000

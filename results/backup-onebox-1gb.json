@@ -1,0 +1,31 @@
+{
+  "code_rev": "71a56a0",
+  "code_dirty": true,
+  "server_rev": "ff2f135",
+  "recorded_at": "2026-12-02T09:14:09Z",
+  "name": "onebox-1gb",
+  "s_backup": 13.143,
+  "unit_result": "success",
+  "db_bytes": 73143999,
+  "uploads_bytes": 102551555,
+  "repo_raw_bytes": 107368175,
+  "snapshots": 1,
+  "latest": {
+    "id": "c3d35e7c",
+    "tags": [
+      "onebox"
+    ],
+    "paths": [
+      "/etc/app/app.env",
+      "/etc/onebox-version",
+      "/var/lib/app/uploads",
+      "/var/lib/onebox-backup/app.dump",
+      "/var/lib/onebox-backup/manifest.json"
+    ],
+    "summary": {
+      "total_bytes_processed": 108695115,
+      "data_added": 108781446,
+      "total_files_processed": 204
+    }
+  }
+}

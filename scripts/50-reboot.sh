@@ -45,6 +45,6 @@ R
   sleep 20
 done
 printf '%s\n' "${runs[@]}" | jq -s --argjson s "$(stamp "$IP")" --arg n "$NAME" \
-  --arg size "$(doctl compute droplet get "$ID" --format Size --no-header)" \
+  --arg size "$(doctl compute droplet get "$ID" --format SizeSlug --no-header)" \
   '$s + {name:$n, size:$size, runs:.}' > "$OUT"
 log "saved $OUT"

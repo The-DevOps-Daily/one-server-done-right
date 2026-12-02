@@ -90,8 +90,11 @@ def main():
         d = load(p); revs.add(d["code_rev"])
         out["checks"].append({"name": d["name"], "passed": d["passed"], "total": d["total"],
                               "failed": [c["check"] for c in d["checks"] if not c["pass"]]})
+    sizes = {d["name"]: d["size"] for d in out["provision"]}
     for p in sorted(glob.glob(f"{RES}/load-*/run.json")):
         d = load(p); revs.add(d["code_rev"]); rows = sampler(os.path.join(os.path.dirname(p), "sampler.csv"))
+        if not d.get("size") or d["size"] == "<nil>":
+            d["size"] = sizes.get(d["name"], d["name"])
         for s in d["steps"]:
             k = os.path.join(os.path.dirname(p), f"k6-{s['rate']}.json")
             out["load"].append({"name": d["name"], "size": d["size"], "label": d["label"], "swap": d["swap"],

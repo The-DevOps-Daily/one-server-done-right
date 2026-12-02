@@ -46,7 +46,7 @@ ssh_to "$IP" 'sudo journalctl -k --since "-15 min" --no-pager | grep -iE "out of
 jq -n --argjson s "$(stamp "$IP")" --arg n "$NAME" --arg l "$LABEL" --arg swap "${SWAP:-on}" --argjson mb "$SPIKE_MB" \
   --argjson rate "$RATE" --argjson a "$t_start" --argjson sp "$t_spike" --argjson spe "$t_spike_end" --argjson b "$t_end" \
   --arg out "$spike_out" --arg c1 "$before" --arg c2 "$after" \
-  --arg size "$(doctl compute droplet get "$ID" --format Size --no-header)" \
+  --arg size "$(doctl compute droplet get "$ID" --format SizeSlug --no-header)" \
   '$s + {name:$n, label:$l, size:$size, swap:$swap, spike_mb:$mb, rate:$rate, start_ms:$a, spike_start_ms:$sp, spike_end_ms:$spe, end_ms:$b,
          spike_output:$out, spike_exit:($out|capture("exit=(?<e>[0-9]+)").e|tonumber),
          counters_before:$c1, counters_after:$c2, counters:"oom_kill,app_restarts,caddy_restarts,postgres_restarts",
