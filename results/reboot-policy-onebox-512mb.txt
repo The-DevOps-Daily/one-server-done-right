@@ -1,0 +1,11 @@
+$ sudo unattended-upgrade -v | tail -3
+No packages found that can be upgraded unattended and no pending auto-removals
+Found /var/run/reboot-required, rebooting
+Shutdown msg: b"Reboot scheduled for Thu 2026-12-03 04:30:00 UTC, use 'shutdown -c' to cancel."
+$ cat /run/systemd/shutdown/scheduled
+USEC=1796272200000000
+WARN_WALL=1
+MODE=reboot
+UID=0
+scheduled for: 2026-12-03 04:30:00 UTC
+cancelled; reboot-required existed before the test: no

@@ -1,0 +1,80 @@
+{
+  "code_rev": "80ea4a5",
+  "code_dirty": true,
+  "server_rev": "ff2f135",
+  "recorded_at": "2026-12-02T08:58:29Z",
+  "name": "onebox-512mb",
+  "size": "<nil>",
+  "runs": [
+    {
+      "run": 1,
+      "s_reboot_to_serving": 26.465,
+      "s_unavailable": 25.74,
+      "boot_id": "d051a8e0-ab33-4e16-bcd1-eb2e017d8c42",
+      "systemd_analyze": "Startup finished in 1.774s (kernel) + 3.087s (initrd) + 14.770s (userspace) = 19.632s ",
+      "app_listening_s_after_kernel": null,
+      "failed_units": "",
+      "active": "app=active caddy=active postgresql@18-main=active ssh=active ufw=active unattended-upgrades=active do-agent=active ",
+      "timers": "onebox-backup.timer=active apt-daily-upgrade.timer=active ",
+      "swap": "/swapfile",
+      "ufw": "active",
+      "previous_boot_journal": "yes"
+    },
+    {
+      "run": 2,
+      "s_reboot_to_serving": 26.471,
+      "s_unavailable": 25.748,
+      "boot_id": "0413aa18-8b88-49da-a26a-3a5163454606",
+      "systemd_analyze": "Startup finished in 1.891s (kernel) + 3.092s (initrd) + 15.250s (userspace) = 20.234s ",
+      "app_listening_s_after_kernel": null,
+      "failed_units": "",
+      "active": "app=active caddy=active postgresql@18-main=active ssh=active ufw=active unattended-upgrades=active do-agent=active ",
+      "timers": "onebox-backup.timer=active apt-daily-upgrade.timer=active ",
+      "swap": "/swapfile",
+      "ufw": "active",
+      "previous_boot_journal": "yes"
+    },
+    {
+      "run": 3,
+      "s_reboot_to_serving": 26.177,
+      "s_unavailable": 25.374,
+      "boot_id": "aeeb9a00-ab84-463f-8ece-486cff43beb6",
+      "systemd_analyze": "Startup finished in 1.758s (kernel) + 2.824s (initrd) + 14.205s (userspace) = 18.788s ",
+      "app_listening_s_after_kernel": null,
+      "failed_units": "",
+      "active": "app=active caddy=active postgresql@18-main=active ssh=active ufw=active unattended-upgrades=active do-agent=active ",
+      "timers": "onebox-backup.timer=active apt-daily-upgrade.timer=active ",
+      "swap": "/swapfile",
+      "ufw": "active",
+      "previous_boot_journal": "yes"
+    },
+    {
+      "run": 4,
+      "s_reboot_to_serving": 25.971,
+      "s_unavailable": 25.25,
+      "boot_id": "fcff3df8-37f6-45e6-817c-96e1cb13623c",
+      "systemd_analyze": "Startup finished in 1.825s (kernel) + 3.451s (initrd) + 14.026s (userspace) = 19.303s ",
+      "app_listening_s_after_kernel": null,
+      "failed_units": "",
+      "active": "app=active caddy=active postgresql@18-main=active ssh=active ufw=active unattended-upgrades=active do-agent=active ",
+      "timers": "onebox-backup.timer=active apt-daily-upgrade.timer=active ",
+      "swap": "/swapfile",
+      "ufw": "active",
+      "previous_boot_journal": "yes"
+    },
+    {
+      "run": 5,
+      "s_reboot_to_serving": 26.029,
+      "s_unavailable": 25.309,
+      "boot_id": "0abfd210-c67b-4e0b-9275-4b2e234c34f4",
+      "systemd_analyze": "Startup finished in 1.757s (kernel) + 2.811s (initrd) + 15.046s (userspace) = 19.616s ",
+      "app_listening_s_after_kernel": null,
+      "failed_units": "",
+      "active": "app=active caddy=active postgresql@18-main=active ssh=active ufw=active unattended-upgrades=active do-agent=active ",
+      "timers": "onebox-backup.timer=active apt-daily-upgrade.timer=active ",
+      "swap": "/swapfile",
+      "ufw": "active",
+      "previous_boot_journal": "yes"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{"code_rev":"80ea4a5","code_dirty":false,"server_rev":"ff2f135","recorded_at":"2026-12-02T08:50:52Z"}
+{"unit":"app","run":1,"ms_to_healthy":"2499","old_pid":1390,"new_pid":4189,"restarts":1}
+{"unit":"app","run":2,"ms_to_healthy":"2353","old_pid":4189,"new_pid":4368,"restarts":2}
+{"unit":"app","run":3,"ms_to_healthy":"2363","old_pid":4368,"new_pid":4549,"restarts":3}
+{"unit":"app","run":4,"ms_to_healthy":"2356","old_pid":4549,"new_pid":4733,"restarts":4}
+{"unit":"app","run":5,"ms_to_healthy":"2317","old_pid":4733,"new_pid":4915,"restarts":5}
+{"unit":"caddy","run":1,"ms_to_healthy":"2296","old_pid":939,"new_pid":5054,"restarts":1}
+{"unit":"caddy","run":2,"ms_to_healthy":"2395","old_pid":5054,"new_pid":5186,"restarts":2}
+{"unit":"caddy","run":3,"ms_to_healthy":"2205","old_pid":5186,"new_pid":5313,"restarts":3}
+{"unit":"caddy","run":4,"ms_to_healthy":"2210","old_pid":5313,"new_pid":5435,"restarts":4}
+{"unit":"caddy","run":5,"ms_to_healthy":"2249","old_pid":5435,"new_pid":5560,"restarts":5}
+{"unit":"postgresql@18-main","run":1,"ms_to_healthy":"7694","old_pid":1087,"new_pid":5832,"restarts":1}
+{"unit":"postgresql@18-main","run":2,"ms_to_healthy":"5991","old_pid":5832,"new_pid":6367,"restarts":2}
+{"unit":"postgresql@18-main","run":3,"ms_to_healthy":"5731","old_pid":6367,"new_pid":6797,"restarts":3}
+{"unit":"postgresql@18-main","run":4,"ms_to_healthy":"5694","old_pid":6797,"new_pid":7241,"restarts":4}
+{"unit":"postgresql@18-main","run":5,"ms_to_healthy":"5735","old_pid":7241,"new_pid":7685,"restarts":5}
+{"unit":"caddy","variant":"packaged unit, no Restart= drop-in","ms_to_healthy":"n/a","state_after_30s":"failed","restarts":5}
+{"unit":"postgresql@18-main","variant":"packaged unit, no Restart= drop-in","ms_to_healthy":"timeout","state_after_60s":"failed","app_healthz":"500"}

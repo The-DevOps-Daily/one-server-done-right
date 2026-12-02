@@ -15,9 +15,15 @@ RES = os.path.join(ROOT, "results")
 MB = 1024 * 1024
 
 
+srv_seen = set()
+
+
 def load(path):
     with open(path) as f:
-        return json.load(f)
+        d = json.load(f)
+    if isinstance(d, dict) and d.get("server_rev"):
+        srv_seen.add(d["server_rev"])
+    return d
 
 
 def sampler(path):
@@ -73,11 +79,13 @@ def pct(values, p):
 
 def main():
     allow_mixed = "--allow-mixed" in sys.argv
-    out = {"provision": [], "checks": [], "load": [], "spike": [], "reboot": [], "kill": [], "backup": [], "restore": [], "uptime": []}
+    out = {"provision": [], "idle": [], "checks": [], "load": [], "spike": [], "reboot": [], "kill": [], "backup": [], "restore": [], "uptime": []}
     revs = set()
 
     for p in sorted(glob.glob(f"{RES}/provision-*.json")):
         d = load(p); revs.add(d["code_rev"]); out["provision"].append(d)
+    for p in sorted(glob.glob(f"{RES}/idle-*.json")):
+        d = load(p); revs.add(d["code_rev"]); out["idle"].append(d)
     for p in sorted(glob.glob(f"{RES}/checks-*.json")):
         d = load(p); revs.add(d["code_rev"])
         out["checks"].append({"name": d["name"], "passed": d["passed"], "total": d["total"],
@@ -140,7 +148,9 @@ def main():
         with open(p) as f:
             rows = [json.loads(l) for l in f if l.startswith("{")]
         if rows and "code_rev" in rows[0]:
-            revs.add(rows[0]["code_rev"]); rows = rows[1:]
+            revs.add(rows[0]["code_rev"])
+            if rows[0].get("server_rev"): srv_seen.add(rows[0]["server_rev"])
+            rows = rows[1:]
         by = {}
         for r in rows:
             key = r["unit"] + (" (" + r["variant"] + ")" if "variant" in r else "")
@@ -163,7 +173,7 @@ def main():
         r = subprocess.run(["git", "-C", ROOT, "log", "-1", "--format=%h", rev, "--", "app", "deploy", ":!deploy/*.example", ":!app/test.mjs", ":!app/break-quota-lock.sh"],
                            capture_output=True, text=True)
         return r.stdout.strip() or f"unknown({rev})"
-    server_revs = {server_rev(r) for r in revs}
+    server_revs = {server_rev(r) for r in revs} | srv_seen
     if len(server_revs) > 1 and not allow_mixed:
         sys.exit(f"results come from more than one server-side revision: {sorted(server_revs)} (use --allow-mixed to override)")
     out["code_revs"] = sorted(revs)
@@ -184,7 +194,7 @@ def main():
         for r in out["spike"]:
             md.append(f"| {r['size']} | {r['swap']} | {r['spike_mb']} | {r['spike_exit']} | {r['oom_kills_whole_run']} | {r['p95_before_ms']} | {r['p95_during_ms']} | {r['errors_during']}/{r['requests_during']} | {r.get('window_min_available_mb')} | {r.get('window_max_swap_used_mb')} |")
         md.append("")
-    for k in ("provision", "reboot", "kill", "backup", "restore", "uptime", "checks"):
+    for k in ("provision", "idle", "reboot", "kill", "backup", "restore", "uptime", "checks"):
         if out[k]:
             md += [f"## {k}", "", "```json", json.dumps(out[k], indent=2), "```", ""]
     with open(f"{RES}/summary.md", "w") as f:

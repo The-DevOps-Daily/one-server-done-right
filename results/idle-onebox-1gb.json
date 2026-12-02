@@ -1,19 +1,19 @@
 {
-  "code_rev": "ff2f135",
-  "code_dirty": true,
+  "code_rev": "80ea4a5",
+  "code_dirty": false,
   "server_rev": "ff2f135",
-  "recorded_at": "2026-12-02T08:47:00Z",
+  "recorded_at": "2026-12-02T08:50:43Z",
   "name": "onebox-1gb",
   "mem_total_mb": 956,
-  "mem_used_mb": 305,
-  "mem_available_mb": 651,
+  "mem_used_mb": 300,
+  "mem_available_mb": 655,
   "swap_total_mb": 1911,
   "swap_used_mb": 0,
   "service_mb": {
-    "app": 217,
-    "postgres": 236,
+    "app": 203,
+    "postgres": 227,
     "caddy": 58,
-    "do_agents": 29
+    "do_agents": 30
   },
   "service_anon_mb": {
     "app": 30,

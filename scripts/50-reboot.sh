@@ -23,7 +23,7 @@ for i in $(seq 1 "$N"); do
   until ssh_to "$IP" true 2>/dev/null; do sleep 1; done
   state=$(ssh_to "$IP" 'bash -s' <<'R'
 pg=$(ls /etc/postgresql | sort -V | tail -1)
-app_ready=$(journalctl -b -u app -o short-monotonic --no-pager | grep -m1 '"listening"' | sed -E 's/^\[ *([0-9.]+)\].*/\1/')
+app_ready=$(sudo journalctl -b -u app -o short-monotonic --no-pager -q | grep -m1 '"listening"' | sed -E 's/^\[ *([0-9.]+)\].*/\1/')
 jq -n --arg boot "$(cat /proc/sys/kernel/random/boot_id)" \
   --arg analyze "$(systemd-analyze 2>/dev/null | head -1)" \
   --arg app_ready "${app_ready:-}" \
