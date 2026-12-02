@@ -46,7 +46,7 @@ target() { # sets ID IP HOST for a droplet name
 }
 stamp() { # common fields for every result file; pass the server IP to record what it runs
   local srv=""
-  [ -n "${1:-}" ] && srv=$(ssh_to "$1" 'cat /etc/onebox-version 2>/dev/null' || true)
+  [ -n "${1:-}" ] && srv=$(ssh_to "$1" 'cat /etc/onebox-version 2>/dev/null' </dev/null || true)  # </dev/null: do not eat the caller's pipe
   jq -n --arg rev "$(code_rev)" --arg dirty "$(code_dirty)" --arg at "$(date -u +%FT%TZ)" --arg srv "$srv" \
     '{code_rev:$rev, code_dirty:($dirty=="true"), server_rev:(if $srv=="" then null else $srv end), recorded_at:$at}'
 }
