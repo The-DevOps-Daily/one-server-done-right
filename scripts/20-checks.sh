@@ -70,6 +70,6 @@ while IFS='|' read -r c g; do
   add "$c" "$w" "$g"
 done <<<"$remote"
 
-printf '%s\n' "${rows[@]}" | jq -s --argjson s "$(stamp)" --arg name "$NAME" \
+printf '%s\n' "${rows[@]}" | jq -s --argjson s "$(stamp "$IP")" --arg name "$NAME" \
   '$s + {name:$name, passed:(map(select(.pass))|length), total:length, checks:.}' | redact | tee "$RESULTS/checks-$NAME.json" \
   | jq -r '.checks[] | "\(if .pass then "PASS" else "FAIL" end)  \(.check): \(.got)"'

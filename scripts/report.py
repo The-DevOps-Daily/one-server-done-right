@@ -4,6 +4,7 @@ Refuses to mix runs from different code revisions unless --allow-mixed is given.
 import csv
 import glob
 import json
+import math
 import os
 import statistics
 import subprocess
@@ -66,7 +67,7 @@ def pct(values, p):
     if not values:
         return None
     values = sorted(values)
-    k = max(0, min(len(values) - 1, int(round(p / 100 * len(values) + 0.5)) - 1))
+    k = max(0, min(len(values) - 1, math.ceil(p / 100 * len(values)) - 1))  # nearest rank
     return round(values[k], 1)
 
 
@@ -90,27 +91,38 @@ def main():
     for p in sorted(glob.glob(f"{RES}/spike-*/run.json")):
         d = load(p); revs.add(d["code_rev"]); base = os.path.dirname(p)
         rows = sampler(os.path.join(base, "sampler.csv"))
-        reqs = []
+        reqs = []  # (start_ms, duration_ms, status); k6 stamps completion in whole seconds
         with open(os.path.join(base, "requests.csv")) as f:
             for line in f:
                 ts, ms, status = line.strip().split(",")
-                reqs.append((int(ts), float(ms), status))
-        a, b = d["spike_start_ms"] // 1000, d["spike_end_ms"] // 1000
+                reqs.append((int(ts) * 1000 - float(ms), float(ms), status))
+        a, b = d["spike_start_ms"], d["spike_end_ms"]
+        # Group requests by when they STARTED, so a request that began during the spike
+        # and finished (or timed out) after it still counts as "during".
         during = [r for r in reqs if a <= r[0] <= b]
-        before = [r for r in reqs if r[0] < a]
+        before = [r for r in reqs if r[0] < a - 1000]
+        after = [r for r in reqs if r[0] > b + 1000]
         bad = lambda rs: sum(1 for r in rs if not r[2].startswith(("2", "3")))
         per5 = {}
-        for ts, ms, _ in reqs:
-            per5.setdefault((ts - reqs[0][0]) // 5 * 5, []).append(ms)
+        t0 = min(r[0] for r in reqs)
+        for st, ms, _ in reqs:
+            per5.setdefault(int((st - t0) // 5000 * 5), []).append(ms)
+        c1 = [int(x) for x in d["counters_before"].split(",")]
+        c2 = [int(x) for x in d["counters_after"].split(",")]
+        k6s = load(os.path.join(base, "k6-summary.json"))["metrics"]
         out["spike"].append({
             "name": d["name"], "size": d["size"], "label": d["label"], "swap": d["swap"], "spike_mb": d["spike_mb"],
-            "spike_exit": d["spike_exit"], "spike_output": d["spike_output"], "oom_kills": d["oom_kills"],
-            "app_pg_restarts": f"{d['restarts_before']} -> {d['restarts_after']}",
+            "spike_exit": d["spike_exit"], "spike_output": d["spike_output"],
+            "oom_kills_whole_run": c2[0] - c1[0], "app_restarts": c2[1] - c1[1], "caddy_restarts": c2[2] - c1[2],
+            "postgres_restarts": c2[3] - c1[3],
+            "spike_s": round((b - a) / 1000, 1),
             "p95_before_ms": pct([r[1] for r in before], 95), "p95_during_ms": pct([r[1] for r in during], 95),
+            "p95_after_ms": pct([r[1] for r in after], 95),
             "max_during_ms": round(max((r[1] for r in during), default=0), 1),
             "errors_before": bad(before), "errors_during": bad(during), "requests_during": len(during),
-            "p95_per_5s": {str(k): pct(v, 95) for k, v in sorted(per5.items())},
-            **mem_stats(window(rows, d["spike_start_ms"], d["spike_end_ms"])),
+            "dropped_iterations": k6s.get("dropped_iterations", {}).get("count", 0),
+            "p95_per_5s_by_start": {str(k): pct(v, 95) for k, v in sorted(per5.items())},
+            **{("window_" + k): v for k, v in mem_stats(window(rows, a - 1000, b + 1000)).items()},
         })
     for p in sorted(glob.glob(f"{RES}/reboot-*.json")):
         d = load(p); revs.add(d["code_rev"]); runs = d["runs"]
@@ -118,13 +130,17 @@ def main():
                               "s_reboot_to_serving": [r["s_reboot_to_serving"] for r in runs],
                               "median_s": statistics.median(r["s_reboot_to_serving"] for r in runs),
                               "app_listening_s_after_kernel": [r["app_listening_s_after_kernel"] for r in runs],
-                              "all_back": all(r["failed_units"] == "" and "inactive" not in r["active"] and "failed" not in r["active"]
+                              "all_back": all(r["failed_units"] == ""
+                                              and all(kv.endswith("=active") for kv in r["active"].split())
+                                              and all(kv.endswith("=active") for kv in r["timers"].split())
                                               and r["swap"] == "/swapfile" and r["ufw"] == "active" and r["previous_boot_journal"] == "yes"
                                               for r in runs)})
     for p in sorted(glob.glob(f"{RES}/kill-*.jsonl")):
         name = os.path.basename(p)[5:-6]
         with open(p) as f:
             rows = [json.loads(l) for l in f if l.startswith("{")]
+        if rows and "code_rev" in rows[0]:
+            revs.add(rows[0]["code_rev"]); rows = rows[1:]
         by = {}
         for r in rows:
             key = r["unit"] + (" (" + r["variant"] + ")" if "variant" in r else "")
@@ -166,7 +182,7 @@ def main():
         md += ["## Memory spike under steady load", "", "| size | swap | spike MB | spike job exit | OOM kills | p95 before ms | p95 during ms | errors during | min MemAvailable MB | max swap used MB |",
                "|---|---|---|---|---|---|---|---|---|---|"]
         for r in out["spike"]:
-            md.append(f"| {r['size']} | {r['swap']} | {r['spike_mb']} | {r['spike_exit']} | {r['oom_kills']} | {r['p95_before_ms']} | {r['p95_during_ms']} | {r['errors_during']}/{r['requests_during']} | {r.get('min_available_mb')} | {r.get('max_swap_used_mb')} |")
+            md.append(f"| {r['size']} | {r['swap']} | {r['spike_mb']} | {r['spike_exit']} | {r['oom_kills_whole_run']} | {r['p95_before_ms']} | {r['p95_during_ms']} | {r['errors_during']}/{r['requests_during']} | {r.get('window_min_available_mb')} | {r.get('window_max_swap_used_mb')} |")
         md.append("")
     for k in ("provision", "reboot", "kill", "backup", "restore", "uptime", "checks"):
         if out[k]:

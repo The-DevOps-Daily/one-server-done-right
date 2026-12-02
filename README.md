@@ -23,9 +23,8 @@ Without `DOMAIN`, the server uses `<ip>.sslip.io`, so HTTPS works before you set
 Then copy your backup settings over SSH (never in user data) and turn on the timer:
 
 ```bash
-scp backup.env deploy@<ip>:/tmp/backup.env
-ssh deploy@<ip> 'sudo install -m 600 /tmp/backup.env /etc/app/backup.env && rm /tmp/backup.env \
-  && sudo systemctl enable --now onebox-backup.timer'
+chmod 600 backup.env
+ssh deploy@<ip> 'sudo sh -c "umask 077; cat > /etc/app/backup.env" && sudo systemctl enable --now onebox-backup.timer' < backup.env
 ```
 
 `backup.env` holds `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `AWS_ACCESS_KEY_ID` and
@@ -71,7 +70,7 @@ SWAP=off ./scripts/45-spike.sh onebox-1gb swap-off 768
 ./scripts/50-reboot.sh onebox-1gb 5
 ./scripts/55-kill.sh onebox-1gb 5
 ./scripts/60-backup.sh onebox-1gb
-./scripts/65-restore.sh onebox-restore s-1vcpu-1gb backup.env
+./scripts/65-restore.sh onebox-restore s-1vcpu-1gb backup.env onebox-1gb
 ./scripts/70-uptime.sh onebox-1gb
 python3 scripts/report.py
 ./scripts/90-destroy.sh           # deletes every droplet with the tag, the firewall, uptime checks

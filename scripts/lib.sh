@@ -44,7 +44,9 @@ target() { # sets ID IP HOST for a droplet name
   ID=$(droplet_id "$1"); [ -n "$ID" ] || { log "no droplet named $1 with tag $TAG"; exit 1; }
   IP=$(droplet_ip "$ID"); HOST="${IP//./-}.sslip.io"
 }
-stamp() { # common fields for every result file
-  jq -n --arg rev "$(code_rev)" --arg dirty "$(code_dirty)" --arg at "$(date -u +%FT%TZ)" \
-    '{code_rev:$rev, code_dirty:($dirty=="true"), recorded_at:$at}'
+stamp() { # common fields for every result file; pass the server IP to record what it runs
+  local srv=""
+  [ -n "${1:-}" ] && srv=$(ssh_to "$1" 'cat /etc/onebox-version 2>/dev/null' || true)
+  jq -n --arg rev "$(code_rev)" --arg dirty "$(code_dirty)" --arg at "$(date -u +%FT%TZ)" --arg srv "$srv" \
+    '{code_rev:$rev, code_dirty:($dirty=="true"), server_rev:(if $srv=="" then null else $srv end), recorded_at:$at}'
 }

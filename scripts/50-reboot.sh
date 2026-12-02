@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Reboot the server N times. Each time, measure from the reboot command until the
-# app answers over HTTPS again, then check that everything else came back too.
+# app answers over HTTPS again (probe every 0.25 s from this machine), then check
+# that everything else came back too.
 # usage: 50-reboot.sh <name> [times]
 . "$(dirname "$0")/lib.sh"
 NAME="${1:?name}"; N="${2:-5}"; target "$NAME"
@@ -12,8 +13,9 @@ for i in $(seq 1 "$N"); do
   ssh_to "$IP" 'sudo systemctl reboot' >/dev/null 2>&1 || true
   t_down=""; t_up=""
   while [ -z "$t_up" ]; do
+    tp=$(now_ms)   # probe start: a failed probe can take up to 2 s to give up
     code=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "https://$HOST/healthz" || true)
-    if [ "$code" != 200 ] && [ -z "$t_down" ]; then t_down=$(now_ms); fi
+    if [ "$code" != 200 ] && [ -z "$t_down" ]; then t_down=$tp; fi
     if [ "$code" = 200 ] && [ -n "$t_down" ]; then t_up=$(now_ms); fi
     [ $(( $(now_ms) - t0 )) -gt 600000 ] && { log "not back after 10 min"; exit 1; }
     sleep 0.25
@@ -42,7 +44,7 @@ R
   runs+=("$run")
   sleep 20
 done
-printf '%s\n' "${runs[@]}" | jq -s --argjson s "$(stamp)" --arg n "$NAME" \
+printf '%s\n' "${runs[@]}" | jq -s --argjson s "$(stamp "$IP")" --arg n "$NAME" \
   --arg size "$(doctl compute droplet get "$ID" --format Size --no-header)" \
   '$s + {name:$n, size:$size, runs:.}' > "$OUT"
 log "saved $OUT"

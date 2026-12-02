@@ -1,0 +1,36 @@
+{
+  "code_rev": "e1b9cbc",
+  "code_dirty": true,
+  "recorded_at": "2026-12-02T08:28:33Z",
+  "name": "onebox-1gb",
+  "label": "swap-on",
+  "swap": "on",
+  "size": "<nil>",
+  "steps": [
+    {
+      "rate": 25,
+      "start_ms": 1796199687221,
+      "end_ms": 1796199748191
+    },
+    {
+      "rate": 50,
+      "start_ms": 1796199765099,
+      "end_ms": 1796199826065
+    },
+    {
+      "rate": 100,
+      "start_ms": 1796199843152,
+      "end_ms": 1796199904333
+    },
+    {
+      "rate": 200,
+      "start_ms": 1796199921796,
+      "end_ms": 1796199988152
+    },
+    {
+      "rate": 400,
+      "start_ms": 1796200005255,
+      "end_ms": 1796200093270
+    }
+  ]
+}

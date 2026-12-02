@@ -3,7 +3,7 @@
 # usage: 25-idle.sh <name>
 . "$(dirname "$0")/lib.sh"
 NAME="${1:?name}"; target "$NAME"
-ssh_to "$IP" 'bash -s' <<'R' | jq --argjson s "$(stamp)" --arg n "$NAME" '$s + {name:$n} + .' | tee "$RESULTS/idle-$NAME.json"
+ssh_to "$IP" 'bash -s' <<'R' | jq --argjson s "$(stamp "$IP")" --arg n "$NAME" '$s + {name:$n} + .' | tee "$RESULTS/idle-$NAME.json"
 cg=/sys/fs/cgroup/system.slice
 mb() { echo $(( $(cat "$cg/$1/memory.current" 2>/dev/null || echo 0) / 1048576 )); }
 anon() { awk '/^anon /{print int($2/1048576)}' "$cg/$1/memory.stat" 2>/dev/null || echo 0; }

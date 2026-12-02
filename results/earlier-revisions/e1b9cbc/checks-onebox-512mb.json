@@ -1,0 +1,208 @@
+{
+  "code_rev": "e1b9cbc",
+  "code_dirty": false,
+  "recorded_at": "2026-12-02T08:20:55Z",
+  "name": "onebox-512mb",
+  "passed": 33,
+  "total": 33,
+  "checks": [
+    {
+      "check": "root login over SSH",
+      "want": "denied",
+      "got": "denied",
+      "pass": true
+    },
+    {
+      "check": "password login offered",
+      "want": "no (publickey only)",
+      "got": "no (publickey only)",
+      "pass": true
+    },
+    {
+      "check": "deploy user login with key",
+      "want": "ok",
+      "got": "ok",
+      "pass": true
+    },
+    {
+      "check": "port 22 from another droplet",
+      "want": "closed",
+      "got": "closed",
+      "pass": true
+    },
+    {
+      "check": "port 3000 from another droplet",
+      "want": "closed",
+      "got": "closed",
+      "pass": true
+    },
+    {
+      "check": "port 5432 from another droplet",
+      "want": "closed",
+      "got": "closed",
+      "pass": true
+    },
+    {
+      "check": "port 443 from another droplet",
+      "want": "open",
+      "got": "open",
+      "pass": true
+    },
+    {
+      "check": "HTTPS certificate issuer",
+      "want": "Let's Encrypt",
+      "got": "Let's Encrypt",
+      "pass": true
+    },
+    {
+      "check": "API without a token (from another droplet)",
+      "want": "401",
+      "got": "401",
+      "pass": true
+    },
+    {
+      "check": "health check without a token",
+      "want": "200",
+      "got": "200",
+      "pass": true
+    },
+    {
+      "check": "HTTP redirects to HTTPS",
+      "want": "308",
+      "got": "308",
+      "pass": true
+    },
+    {
+      "check": "sshd permitrootlogin",
+      "want": "no",
+      "got": "no",
+      "pass": true
+    },
+    {
+      "check": "sshd passwordauthentication",
+      "want": "no",
+      "got": "no",
+      "pass": true
+    },
+    {
+      "check": "ufw",
+      "want": "active",
+      "got": "active",
+      "pass": true
+    },
+    {
+      "check": "swap active",
+      "want": "/swapfile",
+      "got": "/swapfile",
+      "pass": true
+    },
+    {
+      "check": "vm.swappiness",
+      "want": "10",
+      "got": "10",
+      "pass": true
+    },
+    {
+      "check": "listening on public interfaces",
+      "want": "22 80 443",
+      "got": "22 80 443",
+      "pass": true
+    },
+    {
+      "check": "postgres TCP listener",
+      "want": "0",
+      "got": "0",
+      "pass": true
+    },
+    {
+      "check": "app restart policy",
+      "want": "on-failure",
+      "got": "on-failure",
+      "pass": true
+    },
+    {
+      "check": "postgres restart policy",
+      "want": "on-failure",
+      "got": "on-failure",
+      "pass": true
+    },
+    {
+      "check": "upload over 5 MB",
+      "want": "413",
+      "got": "413",
+      "pass": true
+    },
+    {
+      "check": "app.env readable by others",
+      "want": "no",
+      "got": "no",
+      "pass": true
+    },
+    {
+      "check": "caddy restart policy",
+      "want": "on-failure",
+      "got": "on-failure",
+      "pass": true
+    },
+    {
+      "check": "app MemoryMax set",
+      "want": "yes",
+      "got": "yes",
+      "pass": true
+    },
+    {
+      "check": "app can reach metadata service",
+      "want": "no (IPAddressDeny=169.254.169.254/32)",
+      "got": "no (IPAddressDeny=169.254.169.254/32)",
+      "pass": true
+    },
+    {
+      "check": "metadata service without the deny rule",
+      "want": "200",
+      "got": "200",
+      "pass": true
+    },
+    {
+      "check": "unattended-upgrades allows nodesource+caddy",
+      "want": "yes",
+      "got": "yes",
+      "pass": true
+    },
+    {
+      "check": "automatic reboot",
+      "want": "true",
+      "got": "true",
+      "pass": true
+    },
+    {
+      "check": "automatic reboot time",
+      "want": "04:30",
+      "got": "04:30",
+      "pass": true
+    },
+    {
+      "check": "journald persistent",
+      "want": "yes",
+      "got": "yes",
+      "pass": true
+    },
+    {
+      "check": "journald cap",
+      "want": "300M",
+      "got": "300M",
+      "pass": true
+    },
+    {
+      "check": "backup timer",
+      "want": "enabled",
+      "got": "enabled",
+      "pass": true
+    },
+    {
+      "check": "do-agent (metrics)",
+      "want": "active",
+      "got": "active",
+      "pass": true
+    }
+  ]
+}

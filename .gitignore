@@ -2,3 +2,5 @@
 .known_hosts
 node_modules/
 *.local
+backup*.env
+!deploy/backup.env.example

@@ -9,7 +9,8 @@
 #   DEPLOY_USER     login user with sudo. Default: deploy
 #   SWAP_SIZE       swap file size, e.g. 1G. Default: 2x RAM, at most 2G. 0 = no swap
 #   NODE_MAJOR      Node.js major version from NodeSource. Default: 26
-#   REBOOT_TIME     time for automatic reboots after kernel updates. Default: 04:30
+#   UPGRADE_TIME    when unattended-upgrades runs (UTC). Default: 04:00
+#   REBOOT_TIME     when it reboots, if an update needs it (UTC). Default: 04:30
 #   BACKUP_ENV_FILE file with RESTIC_REPOSITORY, RESTIC_PASSWORD,
 #                   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY (and optional HC_PING_URL).
 #                   Without it, backups are installed but the timer stays off.
@@ -22,6 +23,7 @@ FILES="$HERE/files"
 
 DEPLOY_USER="${DEPLOY_USER:-deploy}"
 NODE_MAJOR="${NODE_MAJOR:-26}"
+UPGRADE_TIME="${UPGRADE_TIME:-04:00}"
 REBOOT_TIME="${REBOOT_TIME:-04:30}"
 export DEBIAN_FRONTEND=noninteractive
 step() { printf '\n==> %s\n' "$*"; }
@@ -29,6 +31,13 @@ step() { printf '\n==> %s\n' "$*"; }
 PUBLIC_IP="$(curl -fsS -m 3 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address 2>/dev/null || hostname -I | awk '{print $1}')"
 DOMAIN="${DOMAIN:-${PUBLIC_IP//./-}.sslip.io}"
 RAM_MB="$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)"
+VERSION="$(cat "$HERE/VERSION" 2>/dev/null || true)"
+case "$VERSION" in *Format*|"") VERSION="$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)";; esac
+echo "$VERSION" > /etc/onebox-version
+echo "onebox version $VERSION"
+
+step "Clock: UTC, so the update and reboot times below mean UTC"
+timedatectl set-timezone Etc/UTC
 
 step "Packages: update everything once, then install what we need"
 apt-get update -q
@@ -40,14 +49,30 @@ step "Swap"
 if [ "${SWAP_SIZE:-auto}" = "auto" ]; then
   # DigitalOcean's swap tutorial suggests about 2x RAM up to 2 GB of RAM.
   SWAP_MB=$(( RAM_MB * 2 > 2048 ? 2048 : RAM_MB * 2 ))
-  SWAP_SIZE="${SWAP_MB}M"
+elif [ "$SWAP_SIZE" = "0" ]; then
+  SWAP_MB=0
+else
+  SWAP_MB=$(numfmt --from=iec "$SWAP_SIZE" | awk '{print int($1/1048576)}')
 fi
-if [ "$SWAP_SIZE" != "0" ] && ! swapon --show=NAME --noheadings | grep -qx /swapfile; then
-  fallocate -l "$SWAP_SIZE" /swapfile
-  chmod 600 /swapfile
-  mkswap /swapfile >/dev/null
-  swapon /swapfile
-  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+if [ "$SWAP_MB" -eq 0 ]; then
+  if swapon --show=NAME --noheadings | grep -qx /swapfile; then swapoff /swapfile; fi
+  rm -f /swapfile; sed -i '\|^/swapfile |d' /etc/fstab
+elif ! swapon --show=NAME --noheadings | grep -qx /swapfile; then
+  # Keep at least 3 GB of disk free after the swap file (upgrades, database, restores).
+  FREE_MB=$(df -m --output=avail / | tail -1)
+  if [ $(( FREE_MB - SWAP_MB )) -lt 3072 ]; then
+    SWAP_MB=$(( FREE_MB - 3072 > 0 ? FREE_MB - 3072 : 0 ))
+    echo "Not much disk: swap reduced to ${SWAP_MB} MB"
+  fi
+  if [ "$SWAP_MB" -gt 0 ]; then
+    fallocate -l "${SWAP_MB}M" /swapfile
+    chmod 600 /swapfile
+    mkswap /swapfile >/dev/null
+    swapon /swapfile
+    grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  fi
+else
+  echo "/swapfile already active ($(swapon --show=SIZE --noheadings | head -1)); to resize: SWAP_SIZE=0 then the new size"
 fi
 install -m 644 "$FILES/sysctl-onebox.conf" /etc/sysctl.d/60-onebox.conf
 sysctl -q --system
@@ -60,7 +85,8 @@ fi
 echo "$DEPLOY_USER ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/90-$DEPLOY_USER"
 chmod 440 "/etc/sudoers.d/90-$DEPLOY_USER"
 install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/home/$DEPLOY_USER/.ssh"
-if [ -s /root/.ssh/authorized_keys ]; then
+# Copy root's keys once. On later runs the deploy user's keys are yours to manage.
+if [ ! -e "/home/$DEPLOY_USER/.ssh/authorized_keys" ] && [ -s /root/.ssh/authorized_keys ]; then
   install -m 600 -o "$DEPLOY_USER" -g "$DEPLOY_USER" /root/.ssh/authorized_keys "/home/$DEPLOY_USER/.ssh/authorized_keys"
 fi
 [ -s "/home/$DEPLOY_USER/.ssh/authorized_keys" ] || { echo "no SSH key for $DEPLOY_USER, stopping before SSH lockdown"; exit 1; }
@@ -100,10 +126,10 @@ echo "deb [signed-by=/etc/apt/keyrings/caddy.gpg] https://dl.cloudsmith.io/publi
 apt-get update -q
 apt-get install -y -q nodejs caddy
 
-step "Automatic security updates, with a reboot window at $REBOOT_TIME UTC"
+step "Automatic security updates at $UPGRADE_TIME UTC, reboot at $REBOOT_TIME UTC if needed"
 sed "s/__REBOOT_TIME__/$REBOOT_TIME/" "$FILES/52unattended-onebox" > /etc/apt/apt.conf.d/52unattended-onebox
 install -d /etc/systemd/system/apt-daily-upgrade.timer.d
-install -m 644 "$FILES/apt-daily-upgrade-timer.conf" /etc/systemd/system/apt-daily-upgrade.timer.d/10-onebox.conf
+sed "s/__UPGRADE_TIME__/$UPGRADE_TIME/" "$FILES/apt-daily-upgrade-timer.conf" > /etc/systemd/system/apt-daily-upgrade.timer.d/10-onebox.conf
 
 step "Journal: persistent, capped at 300 MB and 30 days"
 install -d /etc/systemd/journald.conf.d
@@ -165,6 +191,8 @@ systemctl reload-or-restart caddy
 step "Backups: restic to S3-compatible storage, nightly"
 install -m 755 "$FILES/onebox-backup" /usr/local/bin/onebox-backup
 install -m 755 "$FILES/onebox-restore" /usr/local/bin/onebox-restore
+install -d /usr/local/lib/onebox
+install -m 644 "$FILES/manifest.sql" /usr/local/lib/onebox/manifest.sql
 install -m 644 "$FILES/onebox-backup.service" /etc/systemd/system/onebox-backup.service
 install -m 644 "$FILES/onebox-backup.timer" /etc/systemd/system/onebox-backup.timer
 if [ -n "${BACKUP_ENV_FILE:-}" ] && [ -s "$BACKUP_ENV_FILE" ]; then

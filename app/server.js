@@ -24,6 +24,12 @@ if (API_TOKEN.length < 32) {
   process.exit(1);
 }
 const TOKEN_BUF = Buffer.from(`Bearer ${API_TOKEN}`);
+// At most this many uploads at once. Bodies go to temp files before the quota lock,
+// so in-flight uploads can add up to UPLOAD_SLOTS x MAX_UPLOAD on top of the quota.
+const UPLOAD_SLOTS = Number(process.env.UPLOAD_SLOTS || 4);
+// /healthz fails when the disk has less than this free, so the uptime check warns you.
+const MIN_FREE_BYTES = Number(process.env.MIN_FREE_BYTES || 200 * 1024 * 1024);
+let uploadsInFlight = 0;
 const startedAt = Date.now();
 
 // PGHOST=/var/run/postgresql and peer auth: no password exists to leak.
@@ -91,6 +97,9 @@ async function handle(req, res) {
     // Healthy means the whole path works: the database answers and the upload dir is writable.
     await pool.query('SELECT 1');
     await fsp.access(UPLOAD_DIR, fs.constants.W_OK);
+    const st = await fsp.statfs(UPLOAD_DIR);
+    const free = st.bavail * st.bsize;
+    if (free < MIN_FREE_BYTES) return send(res, 503, { ok: false, error: 'disk almost full', free_bytes: free });
     return send(res, 200, { ok: true, uptime_s: Math.round((Date.now() - startedAt) / 1000) });
   }
 
@@ -137,11 +146,17 @@ async function handle(req, res) {
       req.resume();
       return send(res, 413, { error: 'file too large' });
     }
+    if (uploadsInFlight >= UPLOAD_SLOTS) {
+      req.resume();
+      return send(res, 503, { error: 'too many uploads at once, try again' });
+    }
     // Early answer without reading the body. The locked check below is the real one.
     if ((await usedBytes(pool)) + declared > STORAGE_QUOTA) {
       req.resume();
       return send(res, 507, { error: 'storage quota reached' });
     }
+    uploadsInFlight++;
+    res.on('close', () => uploadsInFlight--);
     const name = String(req.headers['x-filename'] || 'upload.bin').replace(/[^\w.-]/g, '_').slice(0, 100);
     const tmp = path.join(UPLOAD_DIR, `.tmp-${crypto.randomUUID()}`);
     const hash = crypto.createHash('sha256');
@@ -238,6 +253,10 @@ async function start() {
     }
   }
   await fsp.mkdir(UPLOAD_DIR, { recursive: true });
+  // Temp files left by a crash or a kill -9 in the middle of an upload.
+  for (const f of await fsp.readdir(UPLOAD_DIR)) {
+    if (f.startsWith('.tmp-')) await fsp.rm(path.join(UPLOAD_DIR, f), { force: true });
+  }
   server.listen(PORT, HOST, () => log('info', 'listening', { host: HOST, port: PORT, node: process.version }));
 }
 

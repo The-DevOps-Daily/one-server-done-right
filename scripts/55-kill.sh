@@ -4,9 +4,18 @@
 # usage: 55-kill.sh <name> [times]
 . "$(dirname "$0")/lib.sh"
 NAME="${1:?name}"; N="${2:-5}"; target "$NAME"
-ssh_to "$IP" "N=$N bash -s" <<'R' | tee "$RESULTS/kill-$NAME.jsonl"
+stamp "$IP" | jq -c . > "$RESULTS/kill-$NAME.jsonl"
+ssh_to "$IP" "N=$N bash -s" <<'R' | tee -a "$RESULTS/kill-$NAME.jsonl"
 set -euo pipefail
 pg="postgresql@$(ls /etc/postgresql | sort -V | tail -1)-main"
+# If this script stops half way, put the restart drop-ins back and start everything.
+restore_state() {
+  [ -f /root/pg-restart.conf.off ] && sudo mv /root/pg-restart.conf.off /etc/systemd/system/postgresql@.service.d/10-onebox.conf
+  [ -f /root/caddy-restart.conf.off ] && sudo mv /root/caddy-restart.conf.off /etc/systemd/system/caddy.service.d/10-onebox.conf
+  sudo systemctl daemon-reload
+  sudo systemctl start "$pg" caddy app
+}
+trap restore_state EXIT
 ms() { date +%s%3N; }
 wait_healthy() { # prints ms until healthy, or "timeout" after $1 ms
   local t0=$2
@@ -33,7 +42,14 @@ for unit in app caddy "$pg"; do
         sleep 0.05
       done
     else
-      sleep 0.2; took=$(wait_healthy 60000 "$t0")
+      # Count it as back only when systemd runs a new main process and /healthz answers.
+      while :; do
+        np=$(systemctl show -p MainPID --value "$unit")
+        if [ "$(systemctl is-active "$unit" || true)" = active ] && [ "$np" != 0 ] && [ "$np" != "$pid" ]; then break; fi
+        [ $(( $(ms) - t0 )) -gt 60000 ] && break
+        sleep 0.05
+      done
+      took=$(wait_healthy 60000 "$t0")
     fi
     new=$(systemctl show -p MainPID --value "$unit")
     printf '{"unit":"%s","run":%d,"ms_to_healthy":"%s","old_pid":%s,"new_pid":%s,"restarts":%s}\n' \
@@ -61,4 +77,5 @@ printf '{"unit":"%s","variant":"packaged unit, no Restart= drop-in","ms_to_healt
 sudo mv /root/pg-restart.conf.off /etc/systemd/system/postgresql@.service.d/10-onebox.conf
 sudo systemctl daemon-reload
 sudo systemctl start "$pg"
+trap - EXIT
 R

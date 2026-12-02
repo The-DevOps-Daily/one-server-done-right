@@ -1,0 +1,29 @@
+{
+  "code_rev": "e1b9cbc",
+  "code_dirty": false,
+  "recorded_at": "2026-12-02T08:21:07Z",
+  "name": "onebox-1gb",
+  "mem_total_mb": 956,
+  "mem_used_mb": 342,
+  "mem_available_mb": 613,
+  "swap_total_mb": 1911,
+  "swap_used_mb": 0,
+  "service_mb": {
+    "app": 16,
+    "postgres": 57,
+    "caddy": 129,
+    "do_agents": 28
+  },
+  "service_anon_mb": {
+    "app": 14,
+    "postgres": 5,
+    "caddy": 84
+  },
+  "versions": {
+    "kernel": "7.0.0-44-generic",
+    "node": "v26.14.0",
+    "postgres": "18.6",
+    "caddy": "v2.11.9",
+    "restic": "0.18.1"
+  }
+}

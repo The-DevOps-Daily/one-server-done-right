@@ -1,61 +1,81 @@
 #!/usr/bin/env bash
-# Restore the latest backup (or the snapshots given as DB_SNAPSHOT / FILES_SNAPSHOT)
-# into this server, then check it against the manifest saved at backup time.
-# VERIFY_ONLY=1 skips the restore and runs only the check.
+# Restore a backup into this server without touching the live data until the
+# backup has been checked:
+#   1. restore the snapshot into a root-only staging directory
+#   2. check every uploaded file against its sha256 name
+#   3. load the dump into a new database (app_restore) and compare it with the manifest
+#   4. only then swap the database and the uploads, keeping the old ones
+#
+# SNAPSHOT=<id> picks a snapshot (default: latest). RESTORE_HOST=<hostname> picks the
+# latest snapshot of that server, which you need on a new droplet with another name.
 set -euo pipefail
 set -a; . /etc/app/backup.env; set +a
 export RESTIC_CACHE_DIR=/var/cache/restic
-DB_SNAPSHOT="${DB_SNAPSHOT:-latest}"
-FILES_SNAPSHOT="${FILES_SNAPSHOT:-latest}"
+exec 9>/run/onebox-backup.lock
+flock -n 9 || { echo "a backup or restore is already running"; exit 1; }
+
+SNAPSHOT="${SNAPSHOT:-latest}"
+HOST_ARGS=(); [ -n "${RESTORE_HOST:-}" ] && HOST_ARGS=(--host "$RESTORE_HOST")
+STAGE=/var/lib/onebox-restore
 t0=$(date +%s.%N)
 elapsed() { awk -v a="$t0" -v b="$(date +%s.%N)" 'BEGIN{printf "%.1f", b-a}'; }
+psql_app() { runuser -u app -- psql -X -q -tA -v ON_ERROR_STOP=1 "$@"; }
 
-if [ "${VERIFY_ONLY:-0}" != 1 ]; then
-  systemctl stop app.service
+echo "1. restore snapshot $SNAPSHOT ${RESTORE_HOST:+of host $RESTORE_HOST} to $STAGE"
+rm -rf "$STAGE"; install -d -m 700 "$STAGE"
+restic restore --tag onebox "${HOST_ARGS[@]}" "$SNAPSHOT" --target "$STAGE" >/dev/null
+S="$STAGE"
+want=$(jq -ce . "$S/var/lib/onebox-backup/manifest.json")
+echo "   manifest: $want"
+echo "   done at $(elapsed) s"
 
-  echo "restore database from snapshot $DB_SNAPSHOT"
-  runuser -u postgres -- dropdb --if-exists app
-  runuser -u postgres -- createdb -O app app
-  restic dump --tag db "$DB_SNAPSHOT" /app.dump \
-    | runuser -u postgres -- pg_restore --no-owner --role=app --exit-on-error -d app
-  echo "database done at $(elapsed) s"
-
-  echo "restore files from snapshot $FILES_SNAPSHOT"
-  restic restore --tag files "$FILES_SNAPSHOT" --target / --include /var/lib/app/uploads --include /var/lib/onebox-backup --include /etc/app/app.env
-  chown -R app:app /var/lib/app/uploads
-  chown root:app /etc/app/app.env && chmod 640 /etc/app/app.env
-  echo "files done at $(elapsed) s"
-
-  systemctl start app.service
-fi
-
-# Check: row counts and a checksum of every note, and every file against its sha256 name.
-want=$(cat /var/lib/onebox-backup/backup-manifest.json)
-n=$(jq -r .max_note_id <<<"$want"); f=$(jq -r .max_file_id <<<"$want")
-[[ $n =~ ^[0-9]+$ && $f =~ ^[0-9]+$ ]] || { echo "FAIL manifest ids are not integers"; exit 1; }
-# psql variables, not string pasting: the values never become SQL text.
-got=$(runuser -u postgres -- psql -d app -tA -v n="$n" -v f="$f" <<'SQL'
-SELECT json_build_object(
-  'notes', (SELECT count(*) FROM notes WHERE id <= :'n'::bigint),
-  'notes_md5', (SELECT md5(coalesce(string_agg(id || ':' || title || ':' || body, ',' ORDER BY id), '')) FROM notes WHERE id <= :'n'::bigint),
-  'files', (SELECT count(*) FROM files WHERE id <= :'f'::bigint),
-  'file_bytes', (SELECT coalesce(sum(bytes), 0) FROM files WHERE id <= :'f'::bigint));
-SQL
-)
-bad=0
-for k in notes notes_md5 files file_bytes; do
-  w=$(jq -r ".$k" <<<"$want"); g=$(jq -r ".$k" <<<"$got")
-  if [ "$w" = "$g" ]; then echo "ok   $k=$g"; else echo "FAIL $k: want $w, got $g"; bad=1; fi
+echo "2. check uploaded files"
+files_dir="$S/var/lib/app/uploads"
+count=0; bad=0
+for f in "$files_dir"/*; do
+  [ -e "$f" ] || continue
+  name=$(basename "$f")
+  case "$name" in .tmp-*) continue ;; esac
+  count=$((count + 1))
+  if [[ ! $name =~ ^[0-9a-f]{64}$ ]] || [ -L "$f" ] || [ "$(sha256sum "$f" | cut -d' ' -f1)" != "$name" ]; then bad=$((bad + 1)); fi
 done
-mismatch=0
-while read -r sha; do
-  if [[ ! $sha =~ ^[0-9a-f]{64}$ ]]; then mismatch=$((mismatch + 1)); continue; fi
-  [ "$(sha256sum "/var/lib/app/uploads/$sha" 2>/dev/null | cut -d' ' -f1)" = "$sha" ] || mismatch=$((mismatch + 1))
-done < <(runuser -u postgres -- psql -d app -tA -v f="$f" <<<"SELECT sha256 FROM files WHERE id <= :'f'::bigint;")
-echo "files with a wrong checksum: $mismatch"
-[ "$mismatch" -eq 0 ] || bad=1
+echo "   $count files, $bad with a wrong checksum"
+[ "$bad" -eq 0 ] || { echo "FAIL files"; exit 1; }
 
-for _ in $(seq 1 30); do curl -fsS -m 2 http://127.0.0.1:3000/healthz >/dev/null 2>&1 && break; sleep 1; done
-curl -fsS -m 2 http://127.0.0.1:3000/healthz >/dev/null
+echo "3. load the dump into app_restore and compare with the manifest"
+runuser -u postgres -- dropdb --if-exists app_restore
+runuser -u postgres -- createdb -O app app_restore
+runuser -u app -- pg_restore --no-owner --exit-on-error -d app_restore < "$S/var/lib/onebox-backup/app.dump"
+got=$(psql_app -d app_restore -f /usr/local/lib/onebox/manifest.sql)
+fail=0
+for k in notes notes_md5 files files_md5 file_bytes; do
+  w=$(jq -r ".$k" <<<"$want"); g=$(jq -r ".$k" <<<"$got")
+  if [ "$w" = "$g" ]; then echo "   ok   $k=$g"; else echo "   FAIL $k: want $w, got $g"; fail=1; fi
+done
+# Every file the restored database points to must be in the restored uploads.
+missing=0
+while read -r sha; do
+  [ -f "$files_dir/$sha" ] || missing=$((missing + 1))
+done < <(psql_app -d app_restore -c "SELECT sha256 FROM files")
+echo "   files referenced by the database but missing: $missing"
+[ "$fail" -eq 0 ] && [ "$missing" -eq 0 ] || { echo "FAIL database check; live data was not touched"; exit 1; }
+echo "   done at $(elapsed) s"
+
+echo "4. swap in the restored data (the old data is kept)"
+ts=$(date +%Y%m%d%H%M%S)
+systemctl stop app.service
+if runuser -u postgres -- psql -X -tA -c "SELECT 1 FROM pg_database WHERE datname='app'" | grep -q 1; then
+  runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -c "ALTER DATABASE app RENAME TO app_before_restore_$ts"
+fi
+runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -c "ALTER DATABASE app_restore RENAME TO app"
+[ -d /var/lib/app/uploads ] && mv /var/lib/app/uploads "/var/lib/app/uploads.before-restore-$ts"
+mv "$files_dir" /var/lib/app/uploads
+chown -R app:app /var/lib/app/uploads
+install -m 640 -o root -g app "$S/etc/app/app.env" /etc/app/app.env
+systemctl start app.service
+
+for _ in $(seq 1 30); do curl -fsS -m 2 -o /dev/null http://127.0.0.1:3000/healthz && break; sleep 1; done
+curl -fsS -m 2 -o /dev/null http://127.0.0.1:3000/healthz
+rm -rf "$STAGE"
 echo "restore finished in $(elapsed) s"
-exit "$bad"
+echo "old data kept as database app_before_restore_$ts and /var/lib/app/uploads.before-restore-$ts (delete them when you are happy)"

@@ -1,41 +1,45 @@
 #!/usr/bin/env bash
-# Nightly backup: a Postgres dump plus the uploaded files, to restic on S3-compatible storage.
+# Nightly backup: one restic snapshot that holds the Postgres dump, a manifest of
+# what the dump contains, the uploaded files and the app settings. One snapshot per
+# backup means a restore can never pair a new database with old files.
 # Settings come from /etc/app/backup.env (RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS_* keys).
 set -euo pipefail
 set -a; . /etc/app/backup.env; set +a
 export RESTIC_CACHE_DIR=/var/cache/restic
+exec 9>/run/onebox-backup.lock
+flock -n 9 || { echo "another backup or restore is running"; exit 1; }
+
+# Root-only staging area. /var/lib/app belongs to the app user, and root must not
+# write where a compromised app could plant a symlink.
+STAGE=/var/lib/onebox-backup
+install -d -m 700 -o root -g root "$STAGE"
+rm -f "$STAGE/app.dump" "$STAGE/manifest.json"
 
 # Create the repository on the first run.
 restic cat config >/dev/null 2>&1 || restic init
 
-# A manifest of what the backup must contain, used by the restore check. The app only
-# inserts rows, so everything up to these ids is in the dump that runs after this.
-# It lives in a root-only directory: /var/lib/app belongs to the app user, and root
-# must not write where a compromised app could plant a symlink.
-STATE=/var/lib/onebox-backup
-install -d -m 700 -o root -g root "$STATE"
-tmp=$(mktemp "$STATE/.manifest.XXXXXX")
-runuser -u postgres -- psql -d app -tAc "
-  WITH m AS (SELECT (SELECT coalesce(max(id), 0) FROM notes) AS n, (SELECT coalesce(max(id), 0) FROM files) AS f)
-  SELECT json_build_object(
-    'taken_at', now(),
-    'max_note_id', m.n,
-    'max_file_id', m.f,
-    'notes', (SELECT count(*) FROM notes WHERE id <= m.n),
-    'notes_md5', (SELECT md5(coalesce(string_agg(id || ':' || title || ':' || body, ',' ORDER BY id), '')) FROM notes WHERE id <= m.n),
-    'files', (SELECT count(*) FROM files WHERE id <= m.f),
-    'file_bytes', (SELECT coalesce(sum(bytes), 0) FROM files WHERE id <= m.f))
-  FROM m" > "$tmp"
-mv -f "$tmp" "$STATE/backup-manifest.json"
+# The dump and the manifest come from the same database snapshot: a read-only
+# transaction exports its snapshot, the manifest is computed inside it, and
+# pg_dump --snapshot dumps exactly that state. Everything runs as the app user,
+# not as the postgres superuser.
+coproc PSQL { runuser -u app -- psql -X -q -tA -v ON_ERROR_STOP=1 -d app; }
+echo "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT pg_export_snapshot();" >&"${PSQL[1]}"
+read -r -t 30 snapshot <&"${PSQL[0]}"
+cat /usr/local/lib/onebox/manifest.sql >&"${PSQL[1]}"
+read -r -t 600 manifest <&"${PSQL[0]}"
+runuser -u app -- pg_dump --snapshot="$snapshot" --format=custom app > "$STAGE/app.dump"
+echo "COMMIT;" >&"${PSQL[1]}"
+psql_in=${PSQL[1]}; exec {psql_in}>&-
+wait "$PSQL_PID"
+jq -e . <<<"$manifest" > "$STAGE/manifest.json"
 
-# --stdin-from-command fails the backup if pg_dump fails (a plain pipe would hide it).
-restic backup --quiet --tag db --stdin-filename app.dump \
-  --stdin-from-command -- runuser -u postgres -- pg_dump --format=custom app
-restic backup --quiet --tag files /var/lib/app/uploads "$STATE/backup-manifest.json" /etc/app/app.env /etc/caddy/Caddyfile
+restic backup --quiet --tag onebox \
+  "$STAGE/app.dump" "$STAGE/manifest.json" /var/lib/app/uploads /etc/app/app.env /etc/onebox-version
+rm -f "$STAGE/app.dump"
 
-restic forget --quiet --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+restic forget --quiet --tag onebox --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
 # Read back a random 5% of the data on Sundays so a broken repository shows up early.
 if [ "$(date +%u)" = 7 ]; then restic check --read-data-subset=5%; fi
 
-restic snapshots --latest 1 --compact
+restic snapshots --tag onebox --latest 1 --compact
 if [ -n "${HC_PING_URL:-}" ]; then curl -fsS -m 10 --retry 3 "$HC_PING_URL" >/dev/null; fi

@@ -41,8 +41,8 @@ ssh_to "$ip" 'sudo cat /var/log/onebox-setup.log' > "$RESULTS/setup-log-$NAME.tx
 jq -n --arg name "$NAME" --arg size "$SIZE" --arg image "$IMAGE" --arg region "$REGION" \
   --arg id "$id" --arg host "$host" --arg rev "$(code_rev)" --arg dirty "$(code_dirty)" \
   --argjson t0 "$t0" --argjson active "$t_active" --argjson first "$t_first" --argjson ready "$t_ready" \
-  --argjson boots "$boots" \
-  '{name:$name,size:$size,image:$image,region:$region,droplet_id:$id,host:$host,code_rev:$rev,code_dirty:($dirty=="true"),
+  --argjson boots "$boots" --arg srv "$(ssh_to "$ip" 'cat /etc/onebox-version')" \
+  '{name:$name,size:$size,image:$image,region:$region,droplet_id:$id,host:$host,code_rev:$rev,code_dirty:($dirty=="true"),server_rev:$srv,
     started_at:($t0/1000|todate),
     s_to_active:(($active-$t0)/1000), s_to_first_https:(($first-$t0)/1000), s_to_ready:(($ready-$t0)/1000), boots:$boots}' \
   | tee "$RESULTS/provision-$NAME.json"
