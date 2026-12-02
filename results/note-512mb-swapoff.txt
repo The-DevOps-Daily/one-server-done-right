@@ -1,4 +1,4 @@
-# 2026-12-02 ~09:13 UTC, onebox-512mb, after the swap-on step load run (400 req/s step left 234 MB in swap):
+# 2026-12-02 ~09:13 UTC, onebox-512mb, right after the swap-on step load run (its 400 req/s step pushed 386 MB into swap):
 # `sudo swapoff -a` was OOM-killed twice (kernel log: "Out of memory: Killed process ... (swapoff)").
 # The 40-load.sh swap-off run stopped there. To run it, we restarted Caddy and the app to release memory first:
 Mem:             453         215           9           8         256         237
