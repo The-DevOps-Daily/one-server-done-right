@@ -82,7 +82,9 @@ that the concurrency test can fail.
 ## Results
 
 Recorded on 2 December 2026 in `fra1`, Ubuntu 26.04, on fresh droplets built from
-commit `ff2f135` (`/etc/onebox-version` on each server). Full data in
+commit `ff2f135` (`/etc/onebox-version` on each server). The `v1.0.0` tag has the same
+server code plus one later fix: the upload-slot counter is now taken before any `await`
+(no measurement used concurrent uploads). Full data in
 [results/summary.md](results/summary.md) and the files next to it.
 
 | Test | $6 droplet (1 GiB) | $4 droplet (512 MiB) |
@@ -95,7 +97,7 @@ commit `ff2f135` (`/etc/onebox-version` on each server). Full data in
 | p95 at 200 req/s | 49 ms | 53 ms |
 | At 400 req/s | CPU at 97%, p95 1.17 s, 0% failed, 386 not started | heavy swapping, 147 good responses/s, 9,733 not started |
 | 768 / 384 MiB job under load, no swap | job OOM-killed (exit 137), services fine | job OOM-killed, services fine |
-| Same job with swap | finished in 82 s, app p95 58-62 ms over 90 s, 0 errors | finished in 49-53 s, app p95 33-302 ms over 90 s, 0 errors |
+| Same job with swap | finished in 82-83 s, app p95 58-62 ms over 90 s, 0 errors | finished in 49-53 s, app p95 33-302 ms over 90 s, 0 errors |
 | Backup (70 MiB DB + 98 MiB files) | 13.1 s | - |
 | New droplet to restored and verified | 6 min 7 s (restore itself 13.2 s) | - |
 | Uptime check: app stopped to `DOWN` | 117 s | - |

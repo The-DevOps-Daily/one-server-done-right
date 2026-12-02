@@ -150,13 +150,14 @@ async function handle(req, res) {
       req.resume();
       return send(res, 503, { error: 'too many uploads at once, try again' });
     }
+    // Take the slot now, before any await, so concurrent requests cannot all pass the check.
+    uploadsInFlight++;
+    res.on('close', () => uploadsInFlight--);
     // Early answer without reading the body. The locked check below is the real one.
     if ((await usedBytes(pool)) + declared > STORAGE_QUOTA) {
       req.resume();
       return send(res, 507, { error: 'storage quota reached' });
     }
-    uploadsInFlight++;
-    res.on('close', () => uploadsInFlight--);
     const name = String(req.headers['x-filename'] || 'upload.bin').replace(/[^\w.-]/g, '_').slice(0, 100);
     const tmp = path.join(UPLOAD_DIR, `.tmp-${crypto.randomUUID()}`);
     const hash = crypto.createHash('sha256');
